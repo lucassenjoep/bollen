@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bollen</title>
+<!--MP-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Kroeg: donker hout, crème en goud. Achtergrond is de kroegfoto, tafelblad is een uitsnede van dezelfde tafel. */
+  --felt:#1e130e;
+  --felt-dark:#120a07;
+  --card:#f6ecd4;
+  --ink:#1b1b1b;
+  --red:#b8321f;
+  --accent:#e3b65f;
+  --accent-ink:#2a190e;
+  --gold:#ffdc8f;
+  --muted:#c9ad82;
+  --text:#f4e6c7;
+  --panel:linear-gradient(145deg,#2b1a12f2,#180f0bf2);
+  --line:#d0a55a74;
+  --display:Georgia,'Times New Roman',serif;
+  --body:'Figtree',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:linear-gradient(90deg,#170e0bd9,#170e0b85 54%,#170e0bc4),url(assets/pub.jpg) center/cover fixed #1e130e;
+  color:var(--text);font-family:var(--body);font-size:15px;
+  -webkit-tap-highlight-color:transparent;overflow:hidden;
+}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 20%,#140c08b0 100%);pointer-events:none;z-index:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:0 12px;overflow-y:auto;overflow-x:hidden}
+
+header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
+.brand{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:.1em;color:var(--gold);text-shadow:0 3px #160d08;flex:1;line-height:1}
+.brand small{display:block;font-family:var(--body);font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:4px;text-shadow:none}
+.btn-s{padding:8px 13px;border-radius:999px;border:1px solid #bc8d4d;background:#3b2518dc;font-weight:700;font-size:13px;color:#f2dbb0}
+.btn-s:hover{filter:brightness(1.2)}
+
+/* tafel */
+.tablewrap{position:relative;flex:1 1 auto;align-self:center;width:100%;max-width:440px;min-height:400px;padding:86px 44px 84px}
+.oval{position:relative;width:100%;height:100%;border-radius:50%;background:linear-gradient(160deg,#5a3418 0%,#2a170a 55%,#4a2a12 100%);box-shadow:0 22px 44px #000d,0 2px 0 #00000060,inset 0 2px 0 #ffffff26,inset 0 -3px 6px #0008}
+.felt{position:absolute;inset:12px;border-radius:50%;overflow:hidden;background:#6b4020 url(assets/wood.jpg) center/cover;box-shadow:inset 0 6px 18px #000a,inset 0 0 0 2px #00000060}
+.felt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#ffd58a30 0%,transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 50%,#0000007a 100%)}
+.pl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:84px;padding:7px 4px 7px;border-radius:14px;background:linear-gradient(145deg,#2b1a12ee,#180f0bee);border:1px solid var(--line);box-shadow:0 4px 12px #000a;z-index:3;transition:box-shadow .2s}
+.pl.turn{box-shadow:0 4px 12px #000a,0 0 0 2px var(--accent),0 0 20px #e3b65f88}
+.av{width:42px;height:42px;border-radius:50%;background:#3b2518 center/cover;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:17px;box-shadow:0 0 0 2px #d0a55a,0 2px 6px #000a}
+.pl.me{left:8px;bottom:10px;top:auto;transform:none;flex-direction:row;align-items:center;gap:8px;width:auto;padding:6px 18px 6px 7px;z-index:4}
+.pl.me .av{font-size:13px;width:36px;height:36px;flex:none}
+.pl.me .mid{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.pl.me .wst{width:26px;height:34px}
+.pl.me .mb{left:3px}
+.pl.me .dbtn{right:-10px;top:-12px}
+.nm{font-family:var(--display);font-weight:800;font-size:14px;line-height:1.1;overflow-wrap:anywhere}
+.pl.me.turn .nm{color:var(--accent)}
+.dbtn{position:absolute;right:-13px;top:-13px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#2a2000;font-family:var(--display);font-weight:800;font-size:17px;box-shadow:0 0 0 2px var(--felt-dark),0 0 0 4px #e8c66a99,0 4px 8px #000a}
+.ubtn{position:absolute;left:-8px;top:-12px;background:var(--accent);color:#1d0d00;font-family:var(--display);font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 9px;border-radius:13px;box-shadow:0 3px 8px #000a}
+.score{font-family:var(--display);font-weight:800;font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
+.score .of{font-size:13px;color:var(--muted);font-weight:600}
+.score.over .tk{color:#ff9a8a}
+.cap{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);line-height:1}
+
+/* gewonnen slagen: losse stapel, elke slag een kwartslag gedraaid */
+.won{display:flex;align-items:center;gap:5px}
+.wst{position:relative;width:34px;height:44px}
+.mb{position:absolute;left:7px;width:20px;height:28px;border-radius:3px;background:var(--card);box-shadow:0 1px 3px #000a;padding:2px;box-sizing:border-box}
+.mb::after{content:'';display:block;width:100%;height:100%;border-radius:2px;background-color:#8f2f22;background-image:radial-gradient(circle,#f6ecd4 0,#f6ecd4 1px,transparent 1.5px);background-size:5px 5px}
+.mb.ghost{background:transparent;border:1.5px dashed #ffffff40;box-shadow:none;padding:0}
+.mb.ghost::after{display:none}
+.mb.new{animation:drop .4s ease-out}
+@keyframes drop{from{translate:0 -18px;opacity:0}to{translate:0 0;opacity:1}}
+.wn{font-family:var(--display);font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+
+.tslot{position:absolute;transform:translate(-50%,-50%);z-index:2}
+.tslot .card{--cw:44px}
+.bidinfo{flex:none;display:flex;justify-content:flex-end;padding:0 14px;min-height:26px;margin-top:-4px;position:relative;z-index:5}
+.bi{font-size:12.5px;padding:4px 11px;border-radius:12px;background:#21140fcc;border:1px solid #d0a55a55;color:#e8d4a8;white-space:nowrap}
+.bi b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--text)}
+.bi.over{background:#ff6a4d2e;color:#ffc9bd}.bi.over b{color:#ff9a8a}
+.bi.under{background:#e3b65f26;color:#ffe3ae}.bi.under b{color:#ffcf75}
+.bi.eq{background:#7bd88f26;color:#c8f0d0}.bi.eq b{color:#9fe6ae}
+.status{flex:none;text-align:center;font-size:14px;color:#e8d4a8;min-height:28px;padding:3px 0;text-shadow:0 1px 4px #000}
+.status b{color:var(--text);font-family:var(--display);font-size:16px}
+
+/* troefstapel in het midden van de tafel */
+.pile{position:absolute;left:50%;top:50%;transform:translate(-50%,-58%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:1}
+.stack{position:relative;width:74px;height:90px}
+.back{position:absolute;width:54px;height:78px;border-radius:6px;background:var(--card);padding:3px;box-sizing:border-box;box-shadow:0 2px 5px #0008}
+.back::after{content:'';display:block;width:100%;height:100%;border-radius:3px;background:#8f2f22 url(assets/back.jpg) center/cover;box-shadow:inset 0 0 0 1px #0004}
+.back.b1{left:2px;top:9px;transform:rotate(-4deg)}
+.back.b2{left:5px;top:6px;transform:rotate(3deg)}
+.back.b3{left:7px;top:4px;transform:rotate(-1deg)}
+.open{position:absolute;left:14px;top:-2px;transform:rotate(-9deg);filter:drop-shadow(0 4px 6px #0009)}
+.card.big{--cw:56px}
+.plab{background:#21140fc0;padding:3px 10px;border-radius:10px;font-size:10px;color:#e8d4a8;text-transform:uppercase;letter-spacing:.07em;text-align:center;line-height:1.25;text-shadow:0 1px 3px #000}
+.plab b{display:block;font-size:14px;color:var(--text);text-transform:none;letter-spacing:0;font-family:var(--display);font-weight:800}
+.plab b.r{color:#ff9a8a}
+
+/* kaarten */
+.card{--cw:52px;width:var(--cw);height:calc(var(--cw)*1.45);background:var(--card);color:var(--ink);border-radius:7px;position:relative;flex:none;
+  font-family:var(--display);box-shadow:inset 0 0 0 1px #0000001a,0 2px 6px #0007;user-select:none}
+.card.red{color:var(--red)}
+.card .cr{position:absolute;left:0;top:4px;width:100%;padding-left:6px;font-weight:800;font-size:calc(var(--cw)*.34);line-height:1}
+.card .cr i{display:block;font-style:normal;font-size:.8em;margin-top:1px}
+.card .cc{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:calc(var(--cw)*.12);font-size:calc(var(--cw)*.62);opacity:.92}
+.card.win{outline:3px solid var(--accent);outline-offset:1px}
+.card.pop{animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(.6) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+
+/* onderkant */
+.me{display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 0 2px;flex:none}
+.me .mem{display:flex;flex-direction:column;align-items:center;gap:4px}
+.me .mes{display:flex;flex-direction:column;align-items:center;gap:2px}
+.me.turn .nm{color:var(--accent)}
+.hint{background:#e3b65f22;border:1px solid var(--accent);color:#ffe3ae;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:600;text-align:center;margin:2px 0;flex:none}
+.hint b{color:#fff}
+.bids{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px 0;flex:none}
+.bidbtn{min-width:42px;height:42px;border-radius:10px;background:var(--card);color:var(--ink);font-family:var(--display);font-weight:800;font-size:18px;box-shadow:0 2px 0 #0006}
+.bidbtn:hover:not(:disabled){background:#fff}
+.bidbtn:disabled{opacity:.3;cursor:not-allowed;text-decoration:line-through}
+.hand{position:relative;height:132px;--cw:54px;margin-top:auto;flex:none;width:100%}
+.hand .card{position:absolute;left:50%;top:20px;margin-left:calc(var(--cw)/-2);transform-origin:50% 300px;transform:rotate(var(--r,0deg)) translateY(var(--lift,0px));cursor:default;transition:transform .18s,filter .2s}
+.hand.active .card.ok{cursor:pointer;--lift:-14px}
+.hand.active .card.ok:hover{--lift:-26px}
+.hand.active .card:not(.ok){filter:brightness(.55)}
+
+/* overlays */
+.ov{position:fixed;inset:0;background:#000000a6;display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 60px #000c}
+.sheet h2{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.04em;color:var(--gold);line-height:1.05;margin-bottom:6px}
+.sheet p,.sheet li{color:#e8d4a8;line-height:1.45}
+.sheet ul{margin:10px 0 16px 18px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.btn{flex:1;min-width:130px;padding:12px 14px;border-radius:13px;border:1px solid #ffe19c;background:linear-gradient(180deg,#f0cc7c,#bd8037);box-shadow:0 3px 0 #1b100a;color:var(--accent-ink);font-weight:700;font-size:15px;text-align:center}
+.btn.alt{background:linear-gradient(180deg,#69472c,#3d2619);border-color:#c99a54;color:#fff0d1}
+.btn:hover{filter:brightness(1.08)}
+.seg{display:flex;gap:8px}
+.avpick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.avb{aspect-ratio:1;border-radius:50%;background:#3b2518 center/cover;border:2px solid transparent;opacity:.6;box-shadow:0 2px 6px #000a;transition:opacity .15s,transform .15s}
+.avb.on{border-color:var(--gold);opacity:1;transform:scale(1.06);box-shadow:0 0 0 2px #0008,0 0 14px #e3b65f99}
+.segbtn{flex:1;height:48px;border-radius:12px;border:1px solid #bc8d4d66;background:#3b2518b0;font-family:var(--display);font-weight:700;font-size:22px;color:#f2dbb0}
+.segbtn.on{background:linear-gradient(180deg,#f0cc7c,#bd8037);color:var(--accent-ink);border-color:#ffe19c}
+
+/* scorekaart op papier */
+.paper{background:var(--card);color:var(--ink);border-radius:10px;padding:6px 8px 4px;margin:12px 0 14px;box-shadow:inset 0 0 0 1px #0002}
+.paper table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.paper th,.paper td{padding:4px 2px;text-align:center;font-size:14px;border-top:1px solid #1b1b1b33;height:40px}
+.paper th{font-family:var(--display);font-weight:800;font-size:13px;color:#444;border-top:0;border-bottom:2px solid #1b1b1b66;height:34px}
+.paper td:first-child,.paper th:first-child{text-align:left;color:#444;font-size:12px;white-space:nowrap;width:1%}
+.paper tr.total td{border-top:2px solid var(--ink);font-family:var(--display);font-weight:800;font-size:19px;color:var(--ink)}
+.paper tr.total td:first-child{font-size:12px;font-family:var(--body);color:#444}
+.paper tr.skip td{opacity:.75}
+.paper.c5 th,.paper.c5 td,.paper.c6 th,.paper.c6 td{font-size:12px}
+.paper.c5 tr.total td,.paper.c6 tr.total td{font-size:16px}
+.pts{font-family:var(--display);font-weight:800;font-size:18px}
+.scr{width:30px;height:30px;vertical-align:middle}
+.big{overflow:auto;max-height:62vh;margin:10px 0}
+.big .paper{margin:0}
+.rank{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px}
+.rank div{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#ffffff12;font-weight:700}
+.rank div:first-child{background:var(--accent);color:#1d0d00}
+
+@media (min-width:600px){
+  .card{--cw:60px}
+  .hand{--cw:68px;height:156px}
+  .tslot .card{--cw:52px}
+  .tablewrap{padding:70px 44px 88px;min-height:460px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.nk b{font-weight:800}.nk b.rd{color:#ff8a78}
+.nkh{margin-top:8px;line-height:1.7}.nkh small{opacity:.75}
+.nkr{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:14px}
+.nkr .l{width:16px;text-align:right;opacity:.8}
+.nkr .bar{flex:1;height:12px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden}
+.nkr .bar i{display:block;height:100%;background:#8c7a4a;border-radius:6px}
+.nkr.best .bar i{background:#6fbf73}.nkr.me .bar{outline:2px solid var(--accent)}
+.nkr .v{width:64px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.nkv{margin:10px 0;line-height:1.4}.nkv.ok{color:#9bdca0}.nkv.no{color:#ffc58a}
+.nkm{margin:8px 0;padding:8px 10px;background:rgba(255,255,255,.07);border-radius:10px;line-height:1.4}.nkm small{display:block;opacity:.85;margin-top:3px;font-size:13px}
+.nkn{font-size:12px;opacity:.6;margin-top:10px}
+
+.seg .segbtn:disabled{opacity:.35}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#2a1a10;border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;box-shadow:0 6px 20px #000a;display:none;max-width:90vw;text-align:center}
+.inp{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid #6a5530;background:#1d130c;color:var(--text);font-family:inherit}
+.code{font-family:var(--display);letter-spacing:.22em;color:var(--gold)}
+.lobbyp{display:flex;align-items:center;gap:10px;padding:5px 0}
+.lobbyp small{font-size:11px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.1);opacity:.85}
+.lobbyp.offl{opacity:.5}
+.mav{width:38px;height:38px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--accent);flex:none}
+.clockrow{display:flex;align-items:center;justify-content:center;gap:8px;height:16px;margin:0 0 2px}
+.clock{width:min(220px,60vw);height:6px;background:#0007;border-radius:3px;overflow:hidden}
+.clock i{display:block;height:100%;width:100%;background:var(--accent);border-radius:3px;transition:width .2s linear}
+.clock.low i{background:#e0604a}
+.clk{font-size:12px;min-width:30px;text-align:left;color:#e8d4a8;font-variant-numeric:tabular-nums}.clk.low{color:#ff9a86;font-weight:700}
+.nudgebtn{margin-left:8px;font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid var(--accent);background:transparent;color:var(--gold);cursor:pointer}
+.pl.off{opacity:.55}
+.hand .card.pick{cursor:pointer}
+.hand .card.pre{--lift:-22px;outline:3px solid var(--accent);outline-offset:1px;filter:none}
+.hand .card.pre::after{content:'klaar';position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-size:10px;background:var(--accent);color:#2a1a10;padding:1px 6px;border-radius:8px;font-weight:700}
+.logo{display:block;width:100%;border-radius:12px;box-shadow:0 4px 14px #000a;margin-bottom:6px}
+
+.tablewrap.s3d{max-width:none;padding:0;min-height:300px;width:100%}
+.s3d .pl.p3{width:auto;min-width:64px;max-width:96px;padding:5px 8px 6px;gap:2px;background:linear-gradient(145deg,#2b1a12dd,#180f0bdd)}
+.s3d .pl.p3 .nm{font-size:12.5px}
+.s3d .pl.p3 .score{font-size:16px}
+.s3d .pl.p3 .won{transform:scale(.85)}
+.plab3d{position:absolute;transform:translate(-50%,0);font-size:11px;color:#e8d4a8;background:#1a0f0acc;border:1px solid var(--line);border-radius:10px;padding:3px 9px;white-space:nowrap;z-index:2;text-align:center}
+.plab3d b{color:var(--text);font-family:var(--display)}.plab3d b.r{color:#ff8a78}
+.s3d.n5 .pl.p3,.s3d.n6 .pl.p3{min-width:50px;max-width:62px;padding:3px 3px 4px}.s3d.n5 .pl.p3 .nm,.s3d.n6 .pl.p3 .nm{font-size:10.5px}.s3d.n5 .pl.p3 .score,.s3d.n6 .pl.p3 .score{font-size:14px}.s3d.n5 .pl.p3 .won,.s3d.n6 .pl.p3 .won{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay"></div>
+<script src="assets/t3.js"></script>
+<script>
+/* ---------- geluid ---------- */
+const snd={
+  on:true,ctx:null,master:null,nb:null,
+  unlock(){
+    try{
+      const C=window.AudioContext||window.webkitAudioContext;
+      if(!this.ctx&&C){
+        const c=this.ctx=new C();
+        const comp=c.createDynamicsCompressor();
+        this.master=c.createGain();this.master.gain.value=1.4;
+        this.master.connect(comp);comp.connect(c.destination);
+        this.nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
+        const d=this.nb.getChannelData(0);
+        for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      }
+      if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();
+    }catch(e){}
+  },
+  ok(){return this.on&&this.ctx&&this.ctx.state==='running';},
+  R(){return .92+Math.random()*.16;},
+  _n(t,o){
+    const c=this.ctx,t0=c.currentTime+t;
+    const s=c.createBufferSource();s.buffer=this.nb;
+    const f=c.createBiquadFilter();
+    f.type=o.type||'lowpass';f.Q.value=o.q||.7;
+    f.frequency.setValueAtTime(o.f,t0);
+    if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,t0+o.dur);
+    const g=c.createGain(),att=o.att||.002;
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(o.vol,t0+att);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+o.dur);
+    s.connect(f);f.connect(g);g.connect(this.master);
+    s.start(t0,Math.random()*1.5,o.dur+.05);
+  },
+  _t(t,o){
+    const c=this.ctx,t0=c.currentTime+t;
+    const os=c.createOscillator(),g=c.createGain();
+    os.type=o.type||'sine';
+    os.frequency.setValueAtTime(o.f,t0);
+    if(o.f2)os.frequency.exponentialRampToValueAtTime(o.f2,t0+o.dur);
+    const att=o.att||.004;
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(o.vol,t0+att);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+o.dur);
+    os.connect(g);g.connect(this.master);
+    os.start(t0);os.stop(t0+o.dur+.05);
+  },
+  _ping(t,f,dur,v){this._t(t,{f:f,dur:dur,vol:v,att:.002});this._t(t,{f:f*2.76,dur:dur*.5,vol:v*.4,att:.002});},
+  _knock(t,v){
+    const R=this.R();
+    this._n(t,{type:'bandpass',f:620*R,q:6,dur:.09,vol:.7*v});
+    this._t(t,{f:400*R,f2:260,dur:.07,vol:.3*v});
+    this._n(t,{type:'lowpass',f:1800,dur:.04,vol:.25*v});
+  },
+  // kaart die plat op tafel wordt geflapt: zwiep door de lucht, scherpe klap, korte tafeldreun
+  card(){
+    if(this.on&&this.ctx&&this.ctx.state!=='running'){try{this.ctx.resume();}catch(e){}}
+    if(!this.ok())return;
+    try{
+      const R=this.R();
+      // zwiep
+      this._n(0,{type:'bandpass',f:1500*R,f2:4000,q:.9,dur:.07,vol:.5,att:.03});
+      // klap: middenbereik zodat telefoonspeakers het ook laten horen
+      this._n(.06,{type:'bandpass',f:1100*R,q:.9,dur:.09,vol:1.6,att:.001});
+      this._n(.06,{type:'highpass',f:3000,dur:.05,vol:.8,att:.0006});
+      this._t(.06,{f:420*R,f2:160,dur:.09,vol:.7,att:.002});
+      this._n(.065,{type:'lowpass',f:700,dur:.14,vol:.4,att:.004});
+    }catch(e){}
+  },
+  tick(){if(!this.ok())return;try{this._n(0,{type:'bandpass',f:900,q:6,dur:.03,vol:.15});}catch(e){}},
+  ding(){if(!this.ok())return;try{this._ping(0,880,.35,.18);this._ping(.12,1320,.4,.16);}catch(e){}},
+  nudge(){if(!this.ok())return;try{this._ping(0,660,.25,.2);this._ping(.15,660,.25,.2);this._ping(.3,990,.4,.2);}catch(e){}},
+  _flick(t,v){const R=this.R();
+    this._n(t,{type:'bandpass',f:2600*R,f2:1400,q:1,dur:.045,vol:.45*v,att:.004});
+    this._n(t+.03,{type:'bandpass',f:1300*R,q:1,dur:.04,vol:.7*v,att:.001});},
+  // delen: korte schudbeweging (riffle) en dan kaarten die één voor één over tafel schieten
+  deal(){
+    if(this.on&&this.ctx&&this.ctx.state!=='running'){try{this.ctx.resume();}catch(e){}}
+    if(!this.ok())return;
+    try{
+      for(let i=0;i<14;i++)this._n(i*.034+Math.random()*.01,{type:'bandpass',f:(2200+Math.random()*1800),q:1.2,dur:.03,vol:.5,att:.002});
+      for(let i=0;i<10;i++)this._flick(.65+i*.095+Math.random()*.02,.8+Math.random()*.3);
+      this._n(1.7,{type:'bandpass',f:1000,q:.9,dur:.08,vol:.9,att:.001});
+    }catch(e){}
+  },
+  // slag binnenhalen: de hele stapel wordt over tafel naar de winnaar geschoven
+  sweep(mine){
+    if(this.on&&this.ctx&&this.ctx.state!=='running'){try{this.ctx.resume();}catch(e){}}
+    if(!this.ok())return;
+    try{
+      this._n(0,{type:'bandpass',f:700,f2:2600,q:.8,dur:.42,vol:.7,att:.12});
+      for(let i=0;i<9;i++)this._flick(.02+i*.045+Math.random()*.015,1.1-i*.07);
+      this._n(.42,{type:'bandpass',f:900,q:1,dur:.07,vol:1.1,att:.001});
+      this._t(.42,{f:260,f2:120,dur:.1,vol:.45,att:.002});
+      if(mine){this._ping(.5,1046,.35,.16);this._ping(.62,1568,.4,.14);}
+    }catch(e){}
+  },
+  trick(mine){this.sweep(mine);},
+  tickBid(){this.tick();},
+  hit(){if(!this.ok())return;try{[784,988,1175,1568].forEach((f,i)=>this._ping(i*.09,f,.55,.17));this._n(.36,{type:'highpass',f:6000,dur:.4,vol:.12,att:.05});}catch(e){}},
+  miss(){if(!this.ok())return;try{[233,220,208,185].forEach((f,i)=>{this._t(i*.22,{type:'sawtooth',f:f,f2:f*.96,dur:i==3?.7:.2,vol:.22,att:.02});});this._knock(.85,.8);}catch(e){}}
+};
+
+/* ---------- achtergrondmuziek (gesynthetiseerd, per stijl een eigen set) ---------- */
+const M=n=>440*Math.pow(2,(n-69)/12);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const music={
+  style:'uit',bus:null,next:0,stepN:0,timer:null,
+  NAMES:{uit:'Uit',pop:'Pop · Zonnig',dans:'Pop · Dansvloer',chill:'Pop · Chill',retro:'Pop · Retro'},
+  set(st){
+    this.style=st;this.stepN=0;this.next=0;
+    try{localStorage.setItem('bollen-muziek',st);}catch(e){}
+    snd.unlock();
+    if(this.bus&&snd.ctx){const g=this.bus.gain,t=snd.ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(st==='uit'?0:.5,t+.4);}
+    if(st!=='uit')this.ensure();
+  },
+  ensure(){
+    const c=snd.ctx;if(!c||!snd.master)return;
+    if(!this.bus){this.bus=c.createGain();this.bus.gain.value=.0001;this.bus.connect(snd.master);}
+    if(this.style!=='uit'){const g=this.bus.gain,t=c.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(Math.max(g.value,.0001),t);g.linearRampToValueAtTime(.5,t+.5);}
+    if(!this.timer)this.timer=setInterval(()=>this.tick(),90);
+  },
+  tick(){
+    try{
+      const c=snd.ctx;
+      if(!c||c.state!=='running'||document.hidden||this.style==='uit'){this.next=0;return;}
+      const S=this.S[this.style];
+      if(!this.next||this.next<c.currentTime-.3)this.next=c.currentTime+.08;
+      while(this.next<c.currentTime+.25){
+        const bar=Math.floor(this.stepN/S.spb),st=this.stepN%S.spb;
+        S.play(st,bar,this.next);
+        this.stepN++;this.next+=S.dur;
+      }
+    }catch(e){}
+  },
+  // bouwstenen
+  o(t,f,dur,p){
+    const c=snd.ctx,os=c.createOscillator(),g=c.createGain(),a=p.att||.005;
+    os.type=p.type||'sine';os.frequency.setValueAtTime(f,t);
+    if(p.f2)os.frequency.exponentialRampToValueAtTime(p.f2,t+dur);
+    if(p.det)os.detune.value=p.det;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(p.vol,t+a);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    let n=os;
+    if(p.lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=p.lp;os.connect(f);n=f;}
+    n.connect(g);g.connect(this.bus);
+    os.start(t);os.stop(t+dur+.05);
+  },
+  n(t,dur,p){
+    const c=snd.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    s.buffer=snd.nb;f.type=p.type||'highpass';f.frequency.value=p.f;f.Q.value=p.q||.7;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(p.vol,t+(p.att||.002));
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    s.connect(f);f.connect(g);g.connect(this.bus);
+    s.start(t,Math.random()*1.5,dur+.05);
+  },
+  S:{}
+};
+
+/* POP: 112 bpm, vier-op-de-vloer, I-V-vi-IV, pad, pluck en leadmotief */
+(()=>{
+  const prog=[
+    {r:36,v:[60,64,67],sc:[72,74,76,79,81,84]},
+    {r:43,v:[59,62,67],sc:[71,74,76,79,83,86]},
+    {r:45,v:[57,60,64],sc:[69,72,74,76,79,81]},
+    {r:41,v:[57,60,65],sc:[69,72,74,77,81,84]}
+  ];
+  let mel=[];
+  music.S.pop={spb:16,dur:60/112/4,play(st,bar,t){
+    const ch=prog[bar%4];
+    if(st%4===0)music.o(t,130,.2,{f2:45,vol:.5,att:.002});
+    if(st===4||st===12){music.n(t,.14,{type:'bandpass',f:1900,q:.8,vol:.24,att:.001});music.n(t,.06,{f:6000,vol:.08,att:.001});}
+    if(st%2===0)music.n(t,.04,{f:8000,vol:st%4===2?.09:.04,att:.001});
+    if(st===14)music.n(t,.18,{f:7000,vol:.05,att:.003});
+    // bas: achtsten met syncope
+    if([0,2,4,6,8,10,12,15].includes(st))music.o(t,M(ch.r+(st===6||st===10?12:0)),.16,{type:'sawtooth',vol:.14,lp:420,att:.004});
+    // pad
+    if(st===0)ch.v.forEach((n,i)=>{
+      music.o(t,M(n),music.S.pop.dur*15,{type:'sawtooth',vol:.028,lp:1100,att:.25,det:i*4-4});
+      music.o(t,M(n+12),music.S.pop.dur*15,{type:'triangle',vol:.02,att:.3});
+    });
+    // pluck-arpeggio
+    const ap=[0,3,6,8,11,14];
+    if(ap.includes(st)){
+      const n=ch.v[ap.indexOf(st)%3]+12;
+      music.o(t,M(n),.22,{type:'triangle',vol:.075,lp:2600,att:.003});
+    }
+    // leadmotief
+    if(st===0){
+      mel=[];let i=pick([1,2,3]);
+      const pos=pick([[0,3,6,10,12],[0,2,6,8,12],[3,6,10,14],[0,6,8,12,14]]);
+      pos.forEach(p=>{i=Math.max(0,Math.min(ch.sc.length-1,i+pick([-2,-1,0,1,2])));mel.push([p,ch.sc[i]]);});
+      if(bar%4===3&&mel.length)mel[mel.length-1][1]=ch.sc[2];
+      if(Math.random()<.2)mel=[];
+    }
+    mel.forEach(([p,n])=>{if(p===st){
+      music.o(t,M(n),.3,{type:'square',vol:.04,lp:2000,att:.006});
+      music.o(t,M(n),.3,{type:'sawtooth',vol:.03,lp:2200,att:.006,det:7});
+    }});
+  }};
+})();
+
+/* POP · DANSVLOER: 122 bpm, offbeat bas, pianostabs, open hat */
+(()=>{
+  const prog=[
+    {r:45,v:[57,60,64],sc:[69,72,74,76,79,81]},
+    {r:41,v:[57,60,65],sc:[69,72,74,77,81,84]},
+    {r:48,v:[60,64,67],sc:[72,74,76,79,81,84]},
+    {r:43,v:[59,62,67],sc:[71,74,76,79,83,86]}
+  ];
+  let mel=[];
+  music.S.dans={spb:16,dur:60/122/4,play(st,bar,t){
+    const ch=prog[bar%4];
+    if(st%4===0){music.o(t,140,.2,{f2:46,vol:.55,att:.002});}
+    if(st===4||st===12){music.n(t,.15,{type:'bandpass',f:2000,q:.8,vol:.22,att:.001});}
+    if(st%4===2)music.n(t,.1,{f:8000,vol:.1,att:.001});
+    if(st%2===1&&Math.random()<.5)music.n(t,.03,{f:9000,vol:.035,att:.001});
+    // offbeat bas
+    if(st%4===2)music.o(t,M(ch.r),.2,{type:'sawtooth',vol:.17,lp:520,att:.004});
+    if(st===0||st===8)music.o(t,M(ch.r-12),.18,{type:'sine',vol:.2,att:.004});
+    // pianostabs
+    if([0,3,6,10].includes(st)||(bar%2&&st===14))ch.v.forEach((n,i)=>{
+      music.o(t+i*.004,M(n),.16,{type:'square',vol:.03,lp:1700,att:.003});
+      music.o(t+i*.004,M(n+12),.12,{type:'triangle',vol:.03,att:.003});
+    });
+    // lead
+    if(st===0){
+      mel=[];let i=pick([1,2,3]);
+      pick([[0,3,6,8,12],[2,6,10,14],[0,4,6,10,12,14]]).forEach(p=>{i=Math.max(0,Math.min(ch.sc.length-1,i+pick([-2,-1,0,1,2])));mel.push([p,ch.sc[i]]);});
+      if(bar%4<1)mel=[];
+    }
+    mel.forEach(([p,n])=>{if(p===st){
+      music.o(t,M(n),.25,{type:'sawtooth',vol:.04,lp:2600,att:.004});
+      music.o(t,M(n),.25,{type:'square',vol:.025,lp:2200,att:.004,det:9});
+    }});
+  }};
+})();
+
+/* POP · CHILL: 92 bpm, Rhodes, zachte drums, vinylkraak */
+(()=>{
+  const prog=[
+    {r:36,v:[60,64,67,71],sc:[72,74,76,79,83,84]},
+    {r:33,v:[57,60,64,67],sc:[69,72,74,76,79,81]},
+    {r:38,v:[57,60,65,69],sc:[69,72,74,77,79,81]},
+    {r:43,v:[59,62,65,67],sc:[71,74,77,79,83,86]}
+  ];
+  let mel=[];
+  music.S.chill={spb:16,dur:60/92/4,play(st,bar,t){
+    const ch=prog[bar%4];
+    if(st===0||st===10||(st===7&&bar%2))music.o(t,115,.22,{f2:44,vol:.42,att:.003});
+    if(st===4||st===12){music.n(t,.1,{type:'bandpass',f:1600,q:1,vol:.12,att:.001});music.o(t,190,.06,{f2:130,vol:.07,att:.002});}
+    if(st%2===0&&Math.random()<.85)music.n(t,.035,{f:7500,vol:st%4===0?.06:.035,att:.001});
+    if(Math.random()<.1)music.n(t,.012,{f:3500,vol:.05,att:.001});
+    // bas
+    if(st===0)music.o(t,M(ch.r+12),.9,{type:'sine',vol:.3,att:.01});
+    if(st===10)music.o(t,M(ch.r+19),.4,{type:'sine',vol:.2,att:.01});
+    // rhodes
+    if(st===0||st===6||st===10){
+      ch.v.forEach((n,i)=>{
+        const d=st===0?1.1:.5,tt=t+i*.011;
+        music.o(tt,M(n),d,{type:'sine',vol:.07,att:.008});
+        music.o(tt,M(n)*2,d*.35,{type:'sine',vol:.02,att:.004});
+        music.o(tt,M(n),d*.6,{type:'triangle',vol:.02,lp:1500,att:.006});
+      });
+    }
+    if(st===0){
+      mel=[];
+      if(Math.random()<.65){let i=pick([1,2,3]);pick([[2,6,10],[4,8,14],[0,3,10],[6,12]]).forEach(p=>{i=Math.max(0,Math.min(ch.sc.length-1,i+pick([-1,0,1,2])));mel.push([p,ch.sc[i]]);});}
+    }
+    mel.forEach(([p,n])=>{if(p===st){
+      music.o(t,M(n),.8,{type:'sine',vol:.09,att:.006});
+      music.o(t,M(n)*3,.15,{type:'sine',vol:.02,att:.003});
+    }});
+  }};
+})();
+
+/* POP · RETRO: 118 bpm synthpop, doorlopende arpeggio, gated snare */
+(()=>{
+  const prog=[
+    {r:40,v:[64,67,71,76],sc:[76,79,83,86,88]},
+    {r:36,v:[60,64,67,72],sc:[76,79,84,88,91]},
+    {r:43,v:[62,67,71,74],sc:[74,79,83,86,91]},
+    {r:38,v:[62,66,69,74],sc:[74,78,81,86,90]}
+  ];
+  let mel=[];
+  const arp=[0,1,2,3,2,1,2,3,0,1,2,3,2,1,2,1];
+  music.S.retro={spb:16,dur:60/118/4,play(st,bar,t){
+    const ch=prog[bar%4],fill=bar%4===3&&st>=12;
+    if(st===0||st===8||(st===10&&bar%2))music.o(t,125,.2,{f2:48,vol:.5,att:.002});
+    if(st===4||st===12){music.n(t,.22,{type:'bandpass',f:2400,q:.7,vol:.24,att:.001});music.n(t,.2,{type:'lowpass',f:1000,vol:.1,att:.002});}
+    if(fill&&st%2===0)music.o(t,fill?200-st*5:0,.1,{f2:90,vol:.16,att:.002});
+    if(st%2===0)music.n(t,.03,{f:8500,vol:.05,att:.001});
+    // bas: 16e-pulsen met octaafsprong
+    if(st%2===0)music.o(t,M(ch.r+(st%8===6?12:0)),.12,{type:'sawtooth',vol:.15,lp:480,att:.003});
+    // arpeggio
+    music.o(t,M(ch.v[arp[st]]+12),.11,{type:'sawtooth',vol:.04,lp:2600,att:.003});
+    // pad
+    if(st===0)ch.v.slice(0,3).forEach((n,i)=>music.o(t,M(n),music.S.retro.dur*15,{type:'sawtooth',vol:.022,lp:1000,att:.3,det:i*5-5}));
+    // lead
+    if(st===0){
+      mel=[];let i=pick([0,1,2]);
+      pick([[0,6,8,12],[0,3,6,10],[2,6,10,14],[0,8]]).forEach(p=>{i=Math.max(0,Math.min(ch.sc.length-1,i+pick([-1,0,1,2])));mel.push([p,ch.sc[i]]);});
+      if(Math.random()<.25)mel=[];
+    }
+    mel.forEach(([p,n])=>{if(p===st){
+      music.o(t,M(n),.4,{type:'square',vol:.035,lp:2800,att:.005,det:-6});
+      music.o(t,M(n),.4,{type:'square',vol:.035,lp:2800,att:.005,det:6});
+    }});
+  }};
+})();
+
+/* ---------- spellogica ---------- */
+const SUITS=['s','h','c','d'];
+const SYM={s:'♠',h:'♥',c:'♣',d:'♦'};
+const NAMEOF={s:'schoppen',h:'harten',c:'klaveren',d:'ruiten'};
+const RL={11:'B',12:'V',13:'H',14:'A'};
+const rl=r=>RL[r]||String(r);
+const isRed=s=>s==='h'||s==='d';
+const POOL=['Gaston','Robert','Rudolf','Jurre','Bas','Alex','Rick'];
+let G=null;
+const SETUP={np:4,av:7};
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function sortHand(h){h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.r-a.r);}
+function fullDeck(){const d=[];for(const s of SUITS)for(let r=7;r<=14;r++)d.push({s,r});return shuffle(d);}
+
+// 32 kaarten: er moet altijd een troefkaart overblijven, dus max aantal kaarten hangt af van het aantal spelers
+function plan(np){
+  const max=Math.min(7,Math.floor(31/np));
+  const rounds=[];
+  for(let i=1;i<=max;i++)rounds.push(i);
+  rounds.push(max); // zonder troef
+  for(let i=max;i>=1;i--)rounds.push(i);
+  return{rounds,max};
+}
+
+const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6};
+function assignAv(names,human){
+  const used=new Set([human]),out=[human];
+  names.slice(1).forEach(n=>{
+    let a=AVPREF[n];
+    if(used.has(a))a=[0,1,2,3,4,5,6,7,8].find(x=>!used.has(x));
+    used.add(a);out.push(a);
+  });
+  return out;
+}
+function newGame(np){
+  const names=['Jij',...shuffle(POOL.slice()).slice(0,np-1)];
+  const{rounds,max}=plan(np);
+  G={np,rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,
+     players:names.map((name,i)=>({name,av:assignAv(names,SETUP.av)[i],hand:[],bid:null,tricks:0})),
+     total:Array(np).fill(0),log:[],trump:null,trumpCard:null,phase:'idle',turn:0,trick:[],
+     bidOrder:[],bidIdx:0,winner:null,replay:false,lastWon:-1,t:null,intro:null,lastRows:null};
+  startIntro();
+}
+
+function startIntro(){
+  const deck=fullDeck();
+  let cands=[...Array(G.np).keys()];
+  const rounds=[],ties=[];
+  for(;;){
+    const d={};
+    cands.forEach(p=>{d[p]=deck.pop();});
+    rounds.push(d);
+    const max=Math.max(...cands.map(p=>d[p].r));
+    const top=cands.filter(p=>d[p].r===max);
+    ties.push(top);
+    if(top.length===1){G.dealer0=top[0];break;}
+    cands=top;
+  }
+  G.intro={rounds,ties,k:0};
+  G.dealer=rounds.length===1?G.dealer0:-1;
+  G.phase='intro';G.turn=0;
+  render();
+}
+
+function introMsg(){
+  const I=G.intro,last=I.k===I.rounds.length-1;
+  if(last){const n=G.players[G.dealer0].name;return `Hoogste kaart: <b>${n==='Jij'?'jij deelt':n+' deelt'}</b>`;}
+  return `Gelijk: <b>${I.ties[I.k].map(p=>G.players[p].name).join(' en ')}</b> trekken opnieuw`;
+}
+
+function introAdvance(){
+  const I=G.intro;
+  snd.card();
+  if(I.k<I.rounds.length-1){
+    I.k++;
+    if(I.k===I.rounds.length-1)G.dealer=G.dealer0;
+    render();
+  }else startRound(false);
+}
+
+function startRound(replay){
+  if(!replay)G.ri++;
+  G.replay=false;G.lastWon=-1;
+  const n=G.rounds[G.ri];
+  G.n=n;
+  G.dealer=(G.dealer0+G.ri)%G.np;
+  const deck=fullDeck();
+  G.players.forEach(p=>{p.hand=deck.splice(0,n);sortHand(p.hand);p.bid=null;p.tricks=0;});
+  const middle=G.ri===G.mid; // middelste ronde: zonder troef
+  G.trumpCard=(deck.length&&!middle)?deck[0]:null;
+  G.trump=G.trumpCard?G.trumpCard.s:null;
+  G.rev={bid:null,moves:[],hist:[]};
+  G.phase='bid';
+  G.bidOrder=[...Array(G.np).keys()].map(k=>(G.dealer+1+k)%G.np);
+  G.bidIdx=0;
+  G.turn=G.bidOrder[0];
+  G.trick=[];
+  G.winner=null;
+  snd.deal();
+  render();schedule();
+}
+
+function schedule(){
+  clearTimeout(G.t);
+  if(G.turn===0)return;
+  if(G.phase==='bid')G.t=setTimeout(()=>botBid(G.turn),700);
+  else if(G.phase==='play')G.t=setTimeout(()=>botPlay(G.turn),800);
+}
+
+function forbidden(){
+  if(G.bidIdx!==G.np-1||G.n<=2)return -1;
+  const sum=G.bidOrder.slice(0,G.np-1).reduce((a,p)=>a+G.players[p].bid,0);
+  const f=G.n-sum;
+  return(f>=0&&f<=G.n)?f:-1;
+}
+
+function capBid(v){
+  if(!G.rev)return;
+  const known={};G.players.forEach((q,i)=>{known[i]=i===0?null:q.bid;});
+  G.rev.bid={hand:G.players[0].hand.map(c=>({s:c.s,r:c.r})),trumpCard:G.trumpCard,trump:G.trump,n:G.n,np:G.np,dealer:G.dealer,bidOrder:G.bidOrder.slice(),known,forb:forbidden(),chosen:v};
+}
+function capMove(c){
+  const h=G.players[0].hand;
+  if(!G.rev||legal(0).length<2)return;
+  G.rev.moves.push({hand:h.map(x=>({s:x.s,r:x.r})),trick:G.trick.map(t=>({p:t.p,c:t.c})),tricks:G.players.map(q=>q.tricks),bids:G.players.map(q=>q.bid),hist:G.rev.hist.slice(),chosen:{s:c.s,r:c.r},trump:G.trump,trumpCard:G.trumpCard,np:G.np,n:G.n});
+}
+function placeBid(p,v){
+  if(G.mp&&p===0){capBid(v);mpSend({t:'bid',v});return;}
+  if(p===0&&G.rev)capBid(v);
+  G.players[p].bid=v;
+  G.bidIdx++;
+  snd.tick();
+  if(G.bidIdx>=G.np){G.phase='play';G.turn=(G.dealer+1)%G.np;}
+  else G.turn=G.bidOrder[G.bidIdx];
+  render();schedule();
+}
+
+function estimate(hand,trump,n,np){
+  const sc=n<=2?0.6:n<=4?0.85:1;
+  const cnt={s:0,h:0,c:0,d:0};
+  hand.forEach(c=>cnt[c.s]++);
+  let e=0;
+  for(const c of hand){
+    if(c.s===trump){
+      e+=c.r===14?.95:c.r===13?.8:c.r===12?.6:c.r>=10?.4:.2;
+    }else{
+      const long=cnt[c.s];
+      const v=c.r===14?.8:c.r===13?(long<=3?.45:.25):c.r===12?(long<=2?.2:.1):0;
+      e+=v*sc;
+    }
+  }
+  if(trump)e+=Math.max(0,cnt[trump]-(n/np+1))*0.5;
+  return e*(trump?1:1.4)*(4/np);
+}
+
+function botBid(p){
+  const e=estimate(G.players[p].hand,G.trump,G.n,G.np)+(Math.random()-.5)*.6;
+  let b=Math.max(0,Math.min(G.n,Math.round(e)));
+  const f=forbidden();
+  if(b===f){
+    b=e>=f?f+1:f-1;
+    if(b>G.n)b=f-1;
+    if(b<0)b=f+1;
+  }
+  placeBid(p,b);
+}
+
+function legal(p){
+  const h=G.players[p].hand;
+  if(!G.trick.length)return h.slice();
+  const led=G.trick[0].c.s;
+  const f=h.filter(c=>c.s===led);
+  return f.length?f:h.slice();
+}
+
+function val(c,led){return c.s===G.trump?100+c.r:c.s===led?c.r:0;}
+
+function trickWinner(){
+  const led=G.trick[0].c.s;
+  let best=null;
+  for(const t of G.trick){const v=val(t.c,led);if(!best||v>best.v)best={p:t.p,v};}
+  return best.p;
+}
+
+function play(p,c){
+  const h=G.players[p].hand;
+  if(G.mp&&p===0){capMove(c);mpSend({t:'play',c:{s:c.s,r:c.r}});return;}
+  if(p===0&&G.rev)capMove(c);
+  const i=h.findIndex(x=>x.s===c.s&&x.r===c.r);
+  if(i<0)return;
+  h.splice(i,1);
+  G.trick.push({p,c});
+  snd.card();
+  if(G.trick.length===G.np){
+    G.phase='resolve';
+    G.winner=trickWinner();
+    render();
+    clearTimeout(G.t);
+    G.t=setTimeout(resolveTrick,1500);
+    return;
+  }
+  G.turn=(p+1)%G.np;
+  render();schedule();
+}
+
+function resolveTrick(){
+  const w=G.winner;
+  if(G.rev)G.rev.hist.push({cards:G.trick.map(t=>({p:t.p,c:t.c})),winner:w});
+  G.players[w].tricks++;
+  G.lastWon=w;
+  snd.trick(w===0);
+  G.trick=[];
+  G.winner=null;
+  if(G.players[0].hand.length===0){endRound();return;}
+  G.phase='play';G.turn=w;
+  render();schedule();
+}
+
+function botPlay(p){
+  const pl=G.players[p];
+  const L=legal(p);
+  const need=pl.bid-pl.tricks;
+  const led=G.trick.length?G.trick[0].c.s:null;
+  const pw=c=>c.s===G.trump?100+c.r:(c.s===led?c.r:c.r-50);
+  const asc=(a,b)=>pw(a)-pw(b);
+  let choice;
+  if(!G.trick.length){
+    const s=[...L].sort(asc);
+    choice=need>0?s[s.length-1]:s[0];
+  }else{
+    let cur=0;
+    for(const t of G.trick)cur=Math.max(cur,val(t.c,led));
+    const win=L.filter(c=>val(c,led)>cur).sort(asc);
+    const lose=L.filter(c=>val(c,led)<cur).sort(asc);
+    if(need>0)choice=win.length?win[0]:lose[0];
+    else choice=lose.length?lose[lose.length-1]:win[0];
+  }
+  play(p,choice);
+}
+
+function endRound(){
+  const rows=G.players.map(p=>{
+    const hit=p.bid===p.tricks;
+    return{bid:p.bid,tricks:p.tricks,pts:hit?p.bid:-5,bol:!hit};
+  });
+  G.lastRows=rows;
+  if(rows.every(r=>r.bol)){ // iedereen een bol: ronde telt niet en wordt opnieuw gespeeld
+    G.replay=true;G.phase='summary';
+    snd.miss();
+    render();return;
+  }
+  G.replay=false;
+  rows.forEach((r,i)=>{G.total[i]+=r.pts;});
+  G.log.push({n:G.n,rows,idx:G.ri});
+  if(rows[0].bol)snd.miss();else snd.hit();
+  G.phase=G.ri>=G.rounds.length-1?'end':'summary';
+  render();
+}
+
+/*ENGINE*/
+/* ---------- simulatiemotor (puur, zonder G) voor nakaarten ---------- */
+const E={};
+E.SU=['s','h','c','d'];
+E.cards=()=>{const d=[];for(const s of E.SU)for(let r=7;r<=14;r++)d.push({s,r});return d;};
+E.val=(c,led,trump)=>c.s===trump?100+c.r:c.s===led?c.r:0;
+E.legal=(hand,trick)=>{
+  if(!trick.length)return hand.slice();
+  const led=trick[0].c.s,f=hand.filter(c=>c.s===led);
+  return f.length?f:hand.slice();
+};
+E.winner=(trick,trump)=>{
+  const led=trick[0].c.s;let best=null;
+  for(const t of trick){const v=E.val(t.c,led,trump);if(!best||v>best.v)best={p:t.p,v};}
+  return best.p;
+};
+// zelfde keuzeregels als de computerspelers
+E.choose=(L,trick,need,trump)=>{
+  const led=trick.length?trick[0].c.s:null;
+  const pw=c=>c.s===trump?100+c.r:(c.s===led?c.r:c.r-50);
+  const asc=(a,b)=>pw(a)-pw(b);
+  if(!trick.length){const s=[...L].sort(asc);return need>0?s[s.length-1]:s[0];}
+  let cur=0;for(const t of trick)cur=Math.max(cur,E.val(t.c,led,trump));
+  const win=L.filter(c=>E.val(c,led,trump)>cur).sort(asc);
+  const lose=L.filter(c=>E.val(c,led,trump)<cur).sort(asc);
+  if(need>0)return win.length?win[0]:lose[0];
+  return lose.length?lose[lose.length-1]:win[0];
+};
+E.estimate=(hand,trump,n,np)=>{
+  const sc=n<=2?0.6:n<=4?0.85:1;
+  const cnt={s:0,h:0,c:0,d:0};
+  hand.forEach(c=>cnt[c.s]++);
+  let e=0;
+  for(const c of hand){
+    if(c.s===trump){e+=c.r===14?.95:c.r===13?.8:c.r===12?.6:c.r>=10?.4:.2;}
+    else{
+      const long=cnt[c.s];
+      const v=c.r===14?.8:c.r===13?(long<=3?.45:.25):c.r===12?(long<=2?.2:.1):0;
+      e+=v*sc;
+    }
+  }
+  if(trump)e+=Math.max(0,cnt[trump]-(n/np+1))*0.5;
+  return e*(trump?1:1.4)*(4/np);
+};
+// bod van een computerspeler; noise in [-.3,.3]; forb = verboden bod voor de laatste (of -1)
+E.botBid=(hand,trump,n,np,noise,forb)=>{
+  const e=E.estimate(hand,trump,n,np)+noise;
+  let b=Math.max(0,Math.min(n,Math.round(e)));
+  if(b===forb){b=e>=forb?forb+1:forb-1;if(b>n)b=forb-1;if(b<0)b=forb+1;}
+  return b;
+};
+E.forbidden=(sum,n,isLast)=>{
+  if(!isLast||n<=2)return -1;
+  const f=n-sum;return(f>=0&&f<=n)?f:-1;
+};
+// speelt een ronde uit. st: {np,trump,hands,trick,turn,bids,tricks}. Geeft slagen per speler.
+E.playout=(st)=>{
+  const np=st.np,trump=st.trump;
+  const hands=st.hands.map(h=>h.slice()),tricks=st.tricks.slice(),trick=st.trick.slice();
+  let turn=st.turn;
+  for(;;){
+    while(trick.length<np){
+      const h=hands[turn];
+      const L=E.legal(h,trick);
+      const c=E.choose(L,trick,st.bids[turn]-tricks[turn],trump);
+      h.splice(h.indexOf(c),1);
+      trick.push({p:turn,c});turn=(turn+1)%np;
+    }
+    const w=E.winner(trick,trump);tricks[w]++;trick.length=0;turn=w;
+    if(hands[w].length===0)break;
+  }
+  return tricks;
+};
+E.shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+E.same=(a,b)=>a.s===b.s&&a.r===b.r;
+E.pts=(p,b)=>p*b-5*(1-p);
+
+/* Bod-analyse. ctx: {hand,trump,trumpCard,n,np,dealer,bidOrder,known(bod per speler of null)}
+   Schat per bod b de kans dat je precies b slagen haalt, als jij zelf speelt volgens de standaardregels. */
+E.mcBid=(ctx,N)=>{
+  const{hand,trump,trumpCard,n,np,dealer,bidOrder,known}=ctx;
+  const seen=[...hand];if(trumpCard)seen.push(trumpCard);
+  const pool=E.cards().filter(c=>!seen.some(x=>E.same(x,c)));
+  const hit=Array(n+1).fill(0);
+  const youIdx=bidOrder.indexOf(0);
+  const lead=(dealer+1)%np;
+  for(let k=0;k<N;k++){
+    E.shuffle(pool);
+    const hands=[hand];
+    for(let p=1;p<np;p++)hands.push(pool.slice((p-1)*n,p*n));
+    const noise=bidOrder.map(()=>(Math.random()-.5)*.6);
+    // gebieden voor jou staan vast; gebieden na jou hangen af van jouw bod
+    for(let b=0;b<=n;b++){
+      const bids=Array(np).fill(0);let sum=0,ok=true;
+      for(let i=0;i<np;i++){
+        const p=bidOrder[i],last=i===np-1;
+        const forb=E.forbidden(sum,n,last);
+        let v;
+        if(p===0){v=b;if(v===forb){ok=false;break;}}
+        else if(i<youIdx&&known[p]!==null&&known[p]!==undefined)v=known[p];
+        else v=E.botBid(hands[p],trump,n,np,noise[i],forb);
+        bids[p]=v;sum+=v;
+      }
+      if(!ok)continue;
+      const t=E.playout({np,trump,hands,trick:[],turn:lead,bids,tricks:Array(np).fill(0)});
+      if(t[0]===b)hit[b]++;
+    }
+  }
+  const forb=ctx.forb===undefined?-1:ctx.forb;
+  const p=hit.map(h=>h/N);
+  const ev=p.map((x,b)=>b===forb?-99:E.pts(x,b));
+  let best=-1;ev.forEach((e,b)=>{if(b!==forb&&(best<0||e>ev[best]))best=b;});
+  return{p,ev,best,forb};
+};
+
+/* Zet-analyse. ctx: {hand,trick,tricks,bids,trump,trumpCard,np,n,hist}
+   hist = eerdere slagen [{cards:[{p,c}],winner}]. Geeft per legale kaart de kans dat je op je bod uitkomt. */
+E.mcPlay=(ctx,N)=>{
+  const{hand,trick,tricks,bids,trump,trumpCard,np,n,hist}=ctx;
+  const L=E.legal(hand,trick);
+  // gespeelde kaarten en zichtbare leegtes
+  const played=[];const voids=Array.from({length:np},()=>new Set());
+  const cntPlayed=Array(np).fill(0);
+  const scan=cards=>{
+    if(!cards.length)return;
+    const led=cards[0].c.s;
+    for(const t of cards){played.push(t.c);cntPlayed[t.p]++;if(t.c.s!==led)voids[t.p].add(led);}
+  };
+  hist.forEach(h=>scan(h.cards));
+  scan(trick);
+  const seen=[...hand,...played];if(trumpCard)seen.push(trumpCard);
+  const pool=E.cards().filter(c=>!seen.some(x=>E.same(x,c)));
+  const need=Array.from({length:np},(_,p)=>n-cntPlayed[p]);
+  const hit=Array(L.length).fill(0);
+  const myTurn=0,next=(myTurn+1)%np;
+  const order=[];for(let p=1;p<np;p++)order.push(p);
+  let used=0;
+  for(let k=0;k<N;k++){
+    let hands=null;
+    for(let attempt=0;attempt<12&&!hands;attempt++){
+      const avail=E.shuffle(pool.slice());
+      const hh=Array.from({length:np},()=>[]);
+      hh[0]=hand;
+      // spelers met de meeste leegtes eerst
+      const ord=order.slice().sort((a,b)=>voids[b].size-voids[a].size);
+      let fail=false;
+      for(const p of ord){
+        const want=need[p];
+        for(let i=0;i<avail.length&&hh[p].length<want;i++){
+          if(!voids[p].has(avail[i].s)){hh[p].push(avail[i]);avail.splice(i,1);i--;}
+        }
+        if(hh[p].length<want){fail=true;break;}
+      }
+      if(!fail)hands=hh;
+    }
+    if(!hands)continue;
+    used++;
+    for(let i=0;i<L.length;i++){
+      const c=L[i];
+      const hs=hands.map((h,p)=>p===0?h.filter(x=>!E.same(x,c)):h);
+      const t=E.playout({np,trump,hands:hs,trick:[...trick,{p:0,c}],turn:(trick.length+1<np)?next:0,bids,tricks});
+      if(t[0]===bids[0])hit[i]++;
+    }
+  }
+  const pr=hit.map(h=>used?h/used:0);
+  return{cards:L,p:pr,used};
+};
+
+
+/*NAKAARTEN-CAPTURE*/
+/*UI*/
+let T3=null;
+try{if(window.makeStage3D&&!/[?&]flat=1/.test(location.search))T3=window.makeStage3D();}catch(e){T3=null;}
+const hide3d=()=>{if(T3)T3.canvas.style.display='none';};
+/* ---------- weergave ---------- */
+const $=s=>document.querySelector(s);
+
+function cardHTML(c,extra=''){
+  return `<div class="card ${isRed(c.s)?'red':''} ${extra}"><span class="cr">${rl(c.r)}<i>${SYM[c.s]}</i></span><span class="cc">${SYM[c.s]}</span></div>`;
+}
+
+// handgeschreven, doorgekraste bol
+function bolSVG(seed,size){
+  let a=(seed*7919+104729)%233280;
+  const rnd=()=>{a=(a*9301+49297)%233280;return a/233280;};
+  let d='',dir=1;
+  for(let k=0;k<=11;k++){
+    const y=-9+k*1.64+(rnd()-.5)*.8;
+    const w=Math.sqrt(Math.max(0,100-y*y))*(0.86+rnd()*.16);
+    d+=(k?'L':'M')+(dir*w).toFixed(1)+' '+y.toFixed(1)+' ';
+    dir=-dir;
+  }
+  const rot=(rnd()*40-20).toFixed(0);
+  const rx=(10+rnd()*.8).toFixed(1),ry=(9.4+rnd()*.9).toFixed(1);
+  return `<svg class="scr" viewBox="-12 -12 24 24" style="width:${size||30}px;height:${size||30}px" role="img" aria-label="bol"><g transform="rotate(${rot})" fill="none" stroke="#1b1b1b" stroke-linecap="round" stroke-linejoin="round"><ellipse rx="${rx}" ry="${ry}" stroke-width="1.7"/><path d="${d}" stroke-width="1.9"/></g></svg>`;
+}
+
+function leadSeat(){
+  if(G.phase==='bid')return(G.dealer+1)%G.np;
+  if(G.phase==='play')return G.trick.length?G.trick[0].p:G.turn;
+  return -1;
+}
+// zitplaats i rond de tafel: jij onderaan, daarna met de klok mee
+const ang=i=>Math.PI/2+i*2*Math.PI/G.np;
+
+function badgesHTML(i){
+  const d=G.dealer===i?'<span class="dbtn" title="Deler">D</span>':'';
+  const u=leadSeat()===i?'<span class="ubtn" title="Komt uit">UIT</span>':'';
+  return d+u;
+}
+
+function wonHTML(i){
+  const n=G.players[i].tricks;
+  let st='';
+  for(let k=0;k<n;k++){
+    st+=`<i class="mb${k===n-1&&G.lastWon===i?' new':''}" style="top:${12-k*2}px;transform:rotate(${k%2?90:0}deg)"></i>`;
+  }
+  if(!n)st='<i class="mb ghost" style="top:12px"></i>';
+  return `<div class="won" title="${n} slag${n===1?'':'en'}"><div class="wst">${st}</div><b class="wn">${n}</b></div>`;
+}
+
+function scoreHTML(i){
+  const p=G.players[i];
+  const over=p.bid!==null&&p.tricks>p.bid?' over':'';
+  return p.bid===null?'<div class="score">–</div>':`<div class="score${over}"><span class="tk">${p.tricks}</span><span class="of">/${p.bid}</span></div>`;
+}
+
+function plateHTML(i){
+  const p=G.players[i],th=ang(i);
+  const x=50+Math.cos(th)*50,y=50+Math.sin(th)*50;
+  const turn=(G.phase==='bid'||G.phase==='play')&&G.turn===i?' turn':'';
+  if(i===0)return `<div class="pl me${turn}">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="mid"><div class="nm">Jij</div>${scoreHTML(i)}</div>${wonHTML(i)}</div>`;
+  if(T3)return `<div class="pl p3${turn}${p.off?' off':''}" data-i="${i}">${badgesHTML(i)}<div class="nm">${p.name}</div>${scoreHTML(i)}${wonHTML(i)}</div>`;
+  return `<div class="pl${turn}${p.off?' off':''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="nm">${p.name}</div>${scoreHTML(i)}${wonHTML(i)}</div>`;
+}
+
+function pileHTML(){
+  if(G.phase==='intro')return '';
+  const t=G.trumpCard;
+  const backs='<div class="back b1"></div><div class="back b2"></div><div class="back b3"></div>';
+  const open=t?`<div class="open">${cardHTML(t,'big')}</div>`:'';
+  const lab=t?`Troef<b class="${isRed(t.s)?'r':''}">${SYM[t.s]} ${NAMEOF[t.s]}</b>`:'<b>Geen troef</b>';
+  return `<div class="pile"><div class="stack">${backs}${open}</div><div class="plab">${lab}</div></div>`;
+}
+
+function render(){
+  if(!G)return;
+  const np=G.np,me=G.players[0],intro=G.phase==='intro';
+  const myTurn=G.phase==='play'&&G.turn===0;
+  const bidding=G.phase==='bid'&&G.turn===0;
+
+  let mid='';
+  if(intro)mid=introMsg();
+  else if(G.phase==='bid')mid=G.turn===0?'<b>Jouw bod</b>':`${G.players[G.turn].name} biedt…`;
+  else if(G.phase==='play')mid=G.trick.length===0&&G.turn===0?'<b>Jij komt uit</b>':G.turn===0?'<b>Jouw beurt</b>':`${G.players[G.turn].name} speelt…`;
+  else if(G.phase==='resolve')mid=`Slag voor <b>${G.players[G.winner].name==='Jij'?'jou':G.players[G.winner].name}</b>`;
+
+  let slots='';
+  for(let i=0;i<np;i++){
+    let c=null,win=false;
+    if(intro){
+      const d=G.intro.rounds[G.intro.k];
+      if(d[i])c=d[i];
+      win=G.intro.k===G.intro.rounds.length-1&&G.dealer0===i;
+    }else{
+      const t=G.trick.find(x=>x.p===i);
+      if(t)c=t.c;
+      win=G.phase==='resolve'&&G.winner===i;
+    }
+    if(!c)continue;
+    const th=ang(i),rot=((i*53)%17)-8;
+    if(!T3)slots+=`<div class="tslot" style="left:${(50+Math.cos(th)*26).toFixed(1)}%;top:${(50+Math.sin(th)*26).toFixed(1)}%;rotate:${rot}deg">${cardHTML(c,'pop'+(win?' win':''))}</div>`;
+  }
+
+  let btns='',hint='';
+  if(bidding){
+    const f=forbidden();
+    if(f>=0)hint=`<div class="hint">Je biedt als laatste. Je mag <b>geen ${f}</b> zeggen.</div>`;
+    for(let v=0;v<=G.n;v++)btns+=`<button class="bidbtn" data-bid="${v}" ${v===f?'disabled title="Mag niet: de biedingen zouden precies gelijk zijn aan het aantal slagen"':''}>${v}</button>`;
+  }
+  if(intro&&!G.mp){
+    const last=G.intro.k===G.intro.rounds.length-1;
+    btns=`<button class="bidbtn" style="padding:0 18px;font-size:15px" id="introNext">${last?'Start ronde 1':'Opnieuw trekken'}</button>`;
+  }
+
+  let plates='',meplate=plateHTML(0);
+  for(let i=1;i<np;i++)plates+=plateHTML(i);
+
+  const sub=intro?'Introductieronde · hoogste kaart deelt':`Ronde ${G.ri+1} van ${G.rounds.length} · ${G.n} kaart${G.n===1?'':'en'}`;
+
+  let bi='';
+  if(!intro&&(G.phase==='bid'||G.phase==='play'||G.phase==='resolve')){
+    const bs=G.players.filter(p=>p.bid!==null),tot=bs.reduce((a,p)=>a+p.bid,0),d=tot-G.n;
+    if(bs.length<np)bi=`<span class="bi">Geboden <b>${tot}</b> van ${G.n} slagen</span>`;
+    else bi=d===0?`<span class="bi eq"><b>Gelijk</b> · ${tot} geboden, ${G.n} slagen</span>`:d>0?`<span class="bi over"><b>${d} overboden</b> · ${tot} geboden, ${G.n} slagen</span>`:`<span class="bi under"><b>${-d} onderboden</b> · ${tot} geboden, ${G.n} slagen</span>`;
+  }
+  $('#app').innerHTML=`
+  <header>
+    <div class="brand">Bollen<small>${sub}</small></div>
+    <button class="btn-s" id="sndBtn">Geluid</button>
+    <button class="btn-s" id="scoreBtn">Score</button>
+  </header>
+  <div class="bidinfo">${bi}</div>
+  ${T3?`<div class="tablewrap s3d n${G.np}" id="tw">${plates}<div class="plab3d" id="trumpLab"></div>${meplate}</div>`:`<div class="tablewrap"><div class="oval"><div class="felt"></div>${pileHTML()}${slots}${plates}</div>${meplate}</div>`}
+  <div class="status">${mid}${nudgeHTML()}</div>
+  ${G.mp?'<div class="clockrow"><div class="clock"><i></i></div><span class="clk"></span></div>':''}
+  ${hint}
+  ${btns?`<div class="bids">${btns}</div>`:''}
+  <div class="hand${myTurn?' active':''}" id="hand"></div>`;
+
+  const L=myTurn?legal(0):[];
+  const hand=$('#hand');
+  me.hand.forEach(c=>{
+    const ok=L.some(x=>x.s===c.s&&x.r===c.r);
+    const isPre=!myTurn&&G.pre&&G.pre.s===c.s&&G.pre.r===c.r;
+    const d=document.createElement('div');
+    d.innerHTML=cardHTML(c,(ok?'ok':'')+(isPre?' pre':'')+(!myTurn&&G.phase!=='intro'?' pick':''));
+    const el=d.firstChild;
+    el.addEventListener('click',()=>{
+      if(G.phase==='play'&&G.turn===0){if(ok)play(0,c);}
+      else if(G.phase==='bid'||G.phase==='play'||G.phase==='resolve'){G.pre=isPre?null:{s:c.s,r:c.r};render();}
+    });
+    hand.appendChild(el);
+  });
+  fanHand();
+  if(myTurn&&G.pre){
+    const pc=L.find(x=>x.s===G.pre.s&&x.r===G.pre.r);G.pre=null;
+    if(pc)setTimeout(()=>{if(G&&G.phase==='play'&&G.turn===0&&G.players[0].hand.some(x=>x.s===pc.s&&x.r===pc.r))play(0,pc);},450);
+  }
+  const nb=$('#nudge');if(nb)nb.onclick=mpNudge;
+  if(T3)sync3d();
+
+  $('#scoreBtn').onclick=showScore;
+  $('#sndBtn').onclick=showSound;
+  const nx=$('#introNext');if(nx)nx.onclick=introAdvance;
+  document.querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>{if(G.phase==='bid'&&G.turn===0)placeBid(0,+b.dataset.bid);});
+
+  renderOverlay();
+}
+
+function sync3d(){
+  const tw=$('#tw');if(!tw)return;
+  T3.canvas.style.display='block';
+  T3.layout(tw.getBoundingClientRect());
+  T3.setPlayers(G.players.map(p=>({av:p.av})));
+  const items=[];let winSeat=-1;
+  const mk=(c,seat,win,key)=>({key,seat,rank:rl(c.r),sym:SYM[c.s],red:isRed(c.s),win});
+  if(G.phase==='intro'){
+    const d=G.intro.rounds[G.intro.k],last=G.intro.k===G.intro.rounds.length-1;
+    for(let i=0;i<G.np;i++)if(d[i])items.push(mk(d[i],i,last&&G.dealer0===i,'i'+G.intro.k+'-'+i));
+  }else{
+    G.trick.forEach(t=>items.push(mk(t.c,t.p,G.phase==='resolve'&&G.winner===t.p,'t'+G.ri+'-'+(G.rid||0)+'-'+t.c.s+t.c.r)));
+    winSeat=G.lastWon;
+  }
+  T3.sync(items,winSeat);
+  const tc=G.phase!=='intro'&&G.trumpCard?{rank:rl(G.trumpCard.r),sym:SYM[G.trumpCard.s],red:isRed(G.trumpCard.s)}:null;
+  T3.setTrump(tc);
+  T3.setActive((G.phase==='bid'||G.phase==='play')?G.turn:-1);
+  document.querySelectorAll('.pl[data-i]').forEach(el=>{const q=T3.plate(+el.dataset.i);el.style.left=q.x+'px';el.style.top=q.y+'px';});
+  const lab=$('#trumpLab');
+  if(lab){
+    if(G.phase==='intro')lab.style.display='none';
+    else{
+      const t=G.trumpCard;
+      lab.style.display='block';
+      lab.innerHTML=t?`Troef <b class="${isRed(t.s)?'r':''}">${SYM[t.s]} ${NAMEOF[t.s]}</b>`:'<b>Geen troef</b>';
+      const q=T3.deck();lab.style.left=q.x+'px';lab.style.top=q.y+'px';
+    }
+  }
+}
+
+// waaier: kaarten draaien om een punt onder de hand
+function fanHand(){
+  const el=$('#hand');
+  if(!el)return;
+  const n=el.children.length;
+  const step=n<=1?0:Math.min(7,36/(n-1));
+  const mid=(n-1)/2;
+  [...el.children].forEach((c,i)=>{
+    c.style.setProperty('--r',((i-mid)*step).toFixed(1)+'deg');
+    c.style.zIndex=i;
+  });
+}
+
+function cellHTML(r,seed){
+  return r.bol?bolSVG(seed,30):`<span class="pts">${r.pts>0?'+'+r.pts:'0'}</span>`;
+}
+
+function tableHTML(entries){
+  const head='<tr><th></th>'+G.players.map(p=>`<th>${p.name}</th>`).join('')+'</tr>';
+  const body=entries.map(e=>`<tr class="${e.skip?'skip':''}"><td>${e.label||('R'+(e.idx+1)+' · '+e.n)}</td>`+e.rows.map((r,i)=>`<td>${cellHTML(r,(e.idx+3)*8+i)}</td>`).join('')+'</tr>').join('');
+  const tot='<tr class="total"><td>Totaal</td>'+G.total.map(t=>`<td>${t}</td>`).join('')+'</tr>';
+  return `<div class="paper c${G.np}"><table>${head}${body}${tot}</table></div>`;
+}
+
+function renderOverlay(){
+  const ov=$('#overlay');
+  if(G.phase==='summary'||G.phase==='end'){
+    if(document.querySelector('#overlay .keep'))return;
+    let body;
+    if(G.phase==='summary'&&G.replay){
+      const prev=G.log.slice(-2);
+      const cur={n:G.n,idx:G.ri,rows:G.lastRows,label:'R'+(G.ri+1)+' · telt niet',skip:true};
+      body=`<h2>Iedereen een bol</h2><p>Deze ronde telt niet. Je speelt hem opnieuw.</p>${tableHTML([...prev,cur])}
+      <div class="row">${nextBtn('Ronde opnieuw spelen')}</div>`;
+    }else if(G.phase==='end'){
+      const order=G.players.map((p,i)=>({name:p.name,t:G.total[i],b:G.log.filter(l=>l.rows[i].bol).length})).sort((a,b)=>b.t-a.t);
+      body=`<h2>${order[0].name==='Jij'?'Je wint!':order[0].name+' wint'}</h2><p>Eindstand na ${G.rounds.length} rondes.</p>
+      <div class="rank">${order.map((o,i)=>`<div><span>${i+1}. ${o.name} <small style="font-weight:600;opacity:.7">${o.b} bol${o.b===1?'':'len'}</small></span><span>${o.t}</span></div>`).join('')}</div>
+      ${tableHTML(G.log.slice(-3))}
+      <div class="row">${G.mp?(G.host?'<button class="btn" id="again">Nog een spel</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button><button class="btn alt" id="nk">Nakaarten</button>${G.mp?'<button class="btn alt" id="leave">Verlaten</button>':''}</div>`;
+    }else{
+      body=`<h2>Ronde ${G.ri+1} klaar</h2>${tableHTML(G.log.slice(-3))}
+      <div class="row">${nextBtn('Volgende ronde')}<button class="btn alt" id="nk">Nakaarten</button></div>`;
+    }
+    ov.innerHTML=`<div class="ov"><div class="sheet">${body}</div></div>`;
+    const nx=$('#next');if(nx)nx.onclick=()=>{if(G.mp){mpSend({t:'next'});G.ready[0]=true;ov.innerHTML='';renderOverlay();return;}ov.innerHTML='';startRound(G.replay);};
+    const ag=$('#again');if(ag)ag.onclick=()=>{if(G.mp){mpSend({t:'again'});return;}ov.innerHTML='';showStart();};
+    const lv=$('#leave');if(lv)lv.onclick=mpLeave;
+    const sa=$('#showAll');if(sa)sa.onclick=showScore;
+    const nk=$('#nk');if(nk)nk.onclick=showNakaarten;
+  }else if(!document.querySelector('#overlay .keep')){
+    ov.innerHTML='';
+  }
+}
+
+/* ---------- nakaarten ---------- */
+const cn=c=>`<b class="${isRed(c.s)?'rd':''}">${rl(c.r)}${SYM[c.s]}</b>`;
+function moveAdvice(m,r){
+  // r: {cards,p}; kies beste kaart en leg uit
+  let bi=0;r.p.forEach((x,i)=>{if(x>r.p[bi])bi=i;});
+  const ci=r.cards.findIndex(c=>E.same(c,m.chosen));
+  const best=r.cards[bi],ch=r.cards[ci];
+  const need=m.bids[0]-m.tricks[0];
+  const lead=!m.trick.length;
+  let why;
+  if(lead&&best.s===m.trump&&ch.s!==m.trump)why='Troeven trekken: speel eerst je troef uit. Zo haal je de troeven van de anderen weg voordat je hoge kaarten gaan verliezen.';
+  else if(lead&&need<=0)why='Je had je bod al gehaald. Speel laag uit, dan pak je geen slag te veel.';
+  else if(lead&&need>0&&E.val(best,best.s,m.trump)>E.val(ch,ch.s,m.trump))why='Je mist nog slagen. Speel je sterkste kaart uit zolang die nog kan winnen.';
+  else if(!lead&&need<=0)why='Je bod was al gehaald. Ga eronder en laat een ander de slag pakken.';
+  else if(!lead&&need>0)why='Je hebt deze slag nodig: pak hem met de laagste kaart die wint, en bewaar je hoge kaarten.';
+  else why='Met deze kaart haal je je bod vaker.';
+  return{best,ch,pb:r.p[bi],pc:r.p[ci],why};
+}
+function showNakaarten(){
+  const ov=$('#overlay');const rev=G.rev;
+  if(!rev||!rev.bid){return;}
+  ov.innerHTML=`<div class="ov keep"><div class="sheet nk"><h2>Nakaarten</h2><p style="margin:14px 0">Even de kaarten natellen…</p></div></div>`;
+  setTimeout(()=>{
+    const B=rev.bid,N=2500;
+    const bidR=E.mcBid(B,N);
+    const mv=[];
+    for(const m of rev.moves){
+      const r=E.mcPlay(m,320);
+      if(r.used<40)continue;
+      mv.push({m,a:moveAdvice(m,r)});
+    }
+    const bad=mv.filter(x=>x.a.pb-x.a.pc>=0.12).sort((a,b)=>(b.a.pb-b.a.pc)-(a.a.pb-a.a.pc)).slice(0,2);
+    const pc=Math.round(bidR.p[B.chosen]*100);
+    const evC=bidR.ev[B.chosen],evB=bidR.ev[bidR.best];
+    const bidGood=bidR.best===B.chosen||evB-evC<0.3;
+    const maxp=Math.max(...bidR.p,0.01);
+    const bars=bidR.p.map((x,b)=>`<div class="nkr${b===B.chosen?' me':''}${b===bidR.best?' best':''}"><span class="l">${b}</span><span class="bar"><i style="width:${Math.round(x/maxp*100)}%"></i></span><span class="v">${b===bidR.forb?'mag niet':Math.round(x*100)+'%'}</span></div>`).join('');
+    const hand=B.hand.map(cn).join(' ');
+    let html=`<h2>Nakaarten · ronde ${G.ri+1}</h2>
+    <div class="nkh">Jouw hand: ${hand}<br><small>Troef: ${B.trumpCard&&B.trump?cn(B.trumpCard):'geen'} · je bood ${B.chosen}</small></div>
+    <div class="cap" style="margin:12px 0 4px">Kans dat je precies zoveel slagen haalt</div>${bars}
+    <p class="nkv ${bidGood?'ok':'no'}">${bidGood
+      ?`Goed geboden. Bij ${B.chosen} haal je het in ${pc}% van de potjes.`
+      :`Je bood ${B.chosen}, maar dat lukt maar in ${pc}% van de potjes. Met ${bidR.best} is het ${Math.round(bidR.p[bidR.best]*100)}%: gemiddeld ${evB.toFixed(1)} punten tegenover ${evC.toFixed(1)}.`}</p>`;
+    html+=`<div class="cap" style="margin:14px 0 4px">Hoe je speelde</div>`;
+    if(bad.length){
+      html+=bad.map(x=>`<div class="nkm"><div>Slag ${x.m.hand.length===G.n?1:G.n-x.m.hand.length+1}: je speelde ${cn(x.a.ch)} (${Math.round(x.a.pc*100)}% op je bod). ${cn(x.a.best)} was beter: ${Math.round(x.a.pb*100)}%.</div><small>${x.a.why}</small></div>`).join('');
+    }else html+=`<p class="nkv ok">${mv.length?'Goed gespeeld. Geen kaart waarmee je je bod duidelijk vaker had gehaald.':'Weinig te kiezen deze ronde: je had bijna steeds maar één kaart.'}</p>`;
+    html+=`<p class="nkn">Gebaseerd op ${N.toLocaleString('nl-NL')} gesimuleerde potjes met deze hand. De tegenstanders spelen daarin zoals de computerspelers.</p>
+    <div class="row"><button class="btn" id="nkb">Terug</button></div>`;
+    ov.innerHTML=`<div class="ov keep"><div class="sheet nk">${html}</div></div>`;
+    $('#nkb').onclick=()=>{ov.innerHTML='';renderOverlay();};
+  },40);
+}
+
+function showScore(){
+  const ov=$('#overlay');
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Scorekaart</h2>
+    ${G.log.length?`<div class="big">${tableHTML(G.log)}</div>`:'<p style="margin:12px 0">Nog geen ronde gespeeld.</p>'}
+    <div class="row"><button class="btn" id="closeScore">Terug naar tafel</button><button class="btn alt" id="stop">Stoppen</button></div></div></div>`;
+  $('#closeScore').onclick=()=>{ov.innerHTML='';renderOverlay();};
+  $('#stop').onclick=()=>{if(G.mp){mpLeave();return;}clearTimeout(G.t);G=null;$('#app').innerHTML='';showStart();};
+}
+
+
+function soundPicker(){
+  return `<div class="cap" style="margin:14px 0 6px">Muziek</div>
+    <div class="seg" style="flex-wrap:wrap">${['uit','pop','dans','chill','retro'].map(k=>`<button class="segbtn mus${k===music.style?' on':''}" data-mus="${k}" style="font-size:15px;min-width:calc(50% - 4px);flex:1 1 calc(50% - 4px)">${music.NAMES[k]}</button>`).join('')}</div>`;
+}
+function bindSound(rerender){
+  document.querySelectorAll('[data-mus]').forEach(b=>b.onclick=()=>{music.set(b.dataset.mus);rerender();});
+}
+function showSound(){
+  const ov=$('#overlay');
+  const draw=()=>{
+    ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Geluid</h2>
+      <div class="cap" style="margin:14px 0 6px">Effecten (kaarten, slagen)</div>
+      <div class="seg"><button class="segbtn${snd.on?' on':''}" id="fxOn" style="font-size:15px">Aan</button><button class="segbtn${snd.on?'':' on'}" id="fxOff" style="font-size:15px">Uit</button></div>
+      ${soundPicker()}
+      <div class="row" style="margin-top:16px"><button class="btn" id="closeSnd">Klaar</button></div></div></div>`;
+    $('#fxOn').onclick=()=>{snd.on=true;snd.unlock();try{localStorage.setItem('bollen-geluid','1');}catch(e){}snd.card();draw();};
+    $('#fxOff').onclick=()=>{snd.on=false;try{localStorage.setItem('bollen-geluid','0');}catch(e){}draw();};
+    bindSound(draw);
+    $('#closeSnd').onclick=()=>{ov.innerHTML='';renderOverlay();};
+  };
+  draw();
+}
+
+/* ---------- multiplayer ---------- */
+let MP=null;
+const MPS={name:''};
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+MPS.name=lsGet('bollen-naam')||'';
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg,ms){
+  let t=$('#toast');
+  if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}
+  t.textContent=msg;t.style.display='block';
+  clearTimeout(toast.t);toast.t=setTimeout(()=>{t.style.display='none';},ms||2600);
+}
+function mpSend(o){if(MP&&MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify(o));}
+function mpConnect(){
+  return new Promise((res,rej)=>{
+    let opened=false;
+    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+    ws.onopen=()=>{opened=true;res(ws);};
+    ws.onerror=()=>{if(!opened)rej();};
+    ws.onmessage=e=>{try{mpMsg(JSON.parse(e.data));}catch(err){console.error(err);}};
+    ws.onclose=()=>{
+      if(MP&&MP.ws===ws){MP.ws=null;if(!MP.closing){toast('Verbinding weg, opnieuw verbinden…',4000);mpReconnect();}}
+    };
+  });
+}
+function mpReconnect(){
+  if(!MP||MP.closing||MP.rt||!MP.code)return;
+  MP.rt=setTimeout(async()=>{
+    MP.rt=null;if(!MP||MP.closing)return;
+    try{MP.ws=await mpConnect();mpSend({t:'join',code:MP.code,tok:MP.tok,name:MPS.name,av:SETUP.av});}
+    catch(e){mpReconnect();}
+  },1500);
+}
+setInterval(()=>{if(MP&&MP.ws)mpSend({t:'ping'});},20000);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){
+    document.title='Bollen';
+    if(MP&&!MP.closing&&(!MP.ws||MP.ws.readyState>1)){MP.ws=null;mpReconnect();}
+  }
+});
+
+async function mpGo(code){
+  const name=($('#mpName')?$('#mpName').value:MPS.name).trim()||'Speler';
+  MPS.name=name;lsSet('bollen-naam',name);
+  if(code)code=code.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  MP={ws:null,code:code||null,tok:code?lsGet('bollen-tok-'+code):null,lobby:null,closing:false};
+  try{MP.ws=await mpConnect();}
+  catch(e){MP=null;showMulti(code,'Geen verbinding met de spelserver. Probeer het zo nog eens.');return;}
+  mpSend(code?{t:'join',code,tok:MP.tok,name,av:SETUP.av}:{t:'create',name,av:SETUP.av});
+}
+function mpLeave(){
+  if(MP){MP.closing=true;mpSend({t:'leave'});if(MP.code)lsDel('bollen-tok-'+MP.code);try{MP.ws&&MP.ws.close();}catch(e){}}
+  MP=null;G=null;$('#app').innerHTML='';
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  showStart();
+}
+function mpMsg(m){
+  if(m.t==='joined'){
+    MP.code=m.code;MP.tok=m.tok;lsSet('bollen-tok-'+m.code,m.tok);
+    try{history.replaceState(null,'','?room='+m.code);}catch(e){}
+  }else if(m.t==='lobby'){
+    if(G){G=null;$('#app').innerHTML='';}
+    hide3d();MP.lobby=m;showLobby();
+  }else if(m.t==='state'){
+    applyState(m);
+  }else if(m.t==='nudge'){
+    snd.nudge();try{navigator.vibrate&&navigator.vibrate([120,80,120]);}catch(e){}
+    toast(m.from+' port je: jij bent aan de beurt!',3500);
+  }else if(m.t==='nudged'){
+    toast('Je port '+m.to+' aan');
+  }else if(m.t==='err'){
+    const c=MP&&MP.code;
+    if(MP){MP.closing=true;try{MP.ws&&MP.ws.close();}catch(e){}}
+    if(c)lsDel('bollen-tok-'+c);
+    MP=null;G=null;$('#app').innerHTML='';
+    showMulti(m.code==='noroom'?c:null,m.msg);
+  }
+}
+
+// serverstand omzetten naar G, met jou als speler 0 (de rest van het spel gaat daar al van uit)
+function applyState(s){
+  const np=s.np,me=s.me,R=i=>(i-me+np)%np,U=i=>(i+me)%np;
+  const prev=G&&G.mp?G:null;
+  const idx=[...Array(np).keys()];
+  const players=idx.map(i=>{const sp=s.players[U(i)];
+    return{name:i===0?'Jij':sp.name,av:sp.av,human:sp.human,off:!sp.on&&i!==0,hand:i===0?s.hand.map(c=>({s:c.s,r:c.r})):Array(sp.cnt).fill(null),bid:sp.bid,tricks:sp.tricks};});
+  const rows=rs=>rs?idx.map(i=>rs[U(i)]):null;
+  const intro=s.intro?{rounds:s.intro.rounds.map(d=>{const o={};for(const k in d)o[R(+k)]=d[k];return o;}),ties:s.intro.ties.map(a=>a.map(R)),k:s.intro.k}:null;
+  const same=prev&&prev.rid===s.rid;
+  const rev=same&&prev.rev?prev.rev:{bid:null,moves:[],hist:[]};
+  rev.hist=s.hist.map(h=>({cards:h.cards.map(t=>({p:R(t.p),c:t.c})),winner:R(h.winner)}));
+  G={mp:true,np,rounds:s.rounds,max:s.max,mid:s.mid,ri:s.ri,rid:s.rid,dealer:s.dealer<0?-1:R(s.dealer),dealer0:R(s.dealer0),n:s.n,players,
+    total:idx.map(i=>s.totals[U(i)]),log:s.log.map(l=>({n:l.n,idx:l.idx,rows:rows(l.rows)})),
+    trump:s.trump,trumpCard:s.trumpCard,phase:s.phase,turn:R(s.turn),trick:s.trick.map(t=>({p:R(t.p),c:t.c})),
+    bidOrder:s.bidOrder.map(R),bidIdx:s.bidIdx,winner:s.winner==null?null:R(s.winner),replay:s.replay,
+    lastWon:s.lastWon<0?-1:R(s.lastWon),intro,lastRows:rows(s.lastRows),t:null,rev,
+    dl:s.left==null?null:Date.now()+s.left,span:s.span,ready:idx.map(i=>s.ready[U(i)]),host:s.host,code:s.code,
+    pre:same&&prev?prev.pre:null};
+  if(!prev||!same)G.pre=null;
+  // geluid en aandacht
+  const key=g=>g.phase+'|'+g.turn+'|'+g.trick.length+'|'+g.bidIdx+'|'+g.ri;
+  const myTurn=(G.phase==='bid'||G.phase==='play')&&G.turn===0;
+  if(myTurn&&(!prev||key(prev)!==key(G))){
+    snd.ding();try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
+    if(document.hidden)document.title='Jouw beurt · Bollen';
+  }
+  if(prev){
+    if(G.trick.length>prev.trick.length&&G.phase!=='resolve')snd.card();
+    if(G.phase==='resolve'&&prev.phase!=='resolve'){snd.trick(G.winner===0);}
+    if((G.phase==='summary'||G.phase==='end')&&prev.phase!==G.phase&&G.lastRows){if(G.lastRows[0].bol)snd.miss();else snd.hit();}
+    if(G.phase==='bid'&&prev.phase!=='bid')snd.deal();
+  }
+  const ov=$('#overlay');
+  if(ov.querySelector('#lobbySheet'))ov.innerHTML='';
+  render();
+}
+
+function mpNudge(){
+  if(!G||!G.mp)return;
+  if(Date.now()-(MP.lastNudge||0)<8000){toast('Even wachten voor je opnieuw port');return;}
+  MP.lastNudge=Date.now();mpSend({t:'nudge'});
+}
+function nudgeHTML(){
+  if(!G||!G.mp)return '';
+  if((G.phase==='bid'||G.phase==='play')&&G.turn!==0){
+    const p=G.players[G.turn];
+    if(p.human&&!p.off)return ` <button class="nudgebtn" id="nudge">Port ${esc(p.name)}</button>`;
+  }
+  return '';
+}
+function nextBtn(label){
+  if(!G.mp||!G.ready||!G.ready[0])return `<button class="btn" id="next">${label}</button>`;
+  const w=G.players.filter((p,i)=>p.human&&!p.off&&!G.ready[i]).map(p=>p.name);
+  return `<button class="btn" disabled>${w.length?'Wachten op '+esc(w.join(', ')):'Een moment…'}</button>`;
+}
+setInterval(()=>{
+  if(!G||!G.mp)return;
+  const el=document.querySelector('.clock');if(!el)return;
+  const t=document.querySelector('.clk');
+  if(G.dl==null||!(G.phase==='bid'||G.phase==='play')){el.style.visibility='hidden';if(t)t.textContent='';return;}
+  const left=Math.max(0,G.dl-Date.now());
+  el.style.visibility='visible';el.firstChild.style.width=(left/G.span*100)+'%';
+  el.classList.toggle('low',left<8000);
+  if(t){t.textContent=Math.ceil(left/1000)+'s';t.classList.toggle('low',left<8000);}
+},200);
+
+/* ---------- schermen: keuze, lobby ---------- */
+function avPicker(){
+  return `<div class="avpick">${[0,1,2,3,4,5,6,7,8].map(i=>`<button class="avb${i===SETUP.av?' on':''}" data-av="${i}" style="background-image:url(assets/av${i}.jpg)" aria-label="Personage ${i+1}"></button>`).join('')}</div>`;
+}
+function showMulti(code,err){
+  hide3d();
+  const pre=code||new URLSearchParams(location.search).get('room')||'';
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet" id="multiSheet">
+    <h2>Met vrienden</h2>
+    <div class="cap" style="margin:12px 0 6px">Je naam</div>
+    <input class="inp" id="mpName" maxlength="14" placeholder="Bijvoorbeeld Joep" value="${esc(MPS.name)}" autocomplete="off">
+    <div class="cap" style="margin:14px 0 6px">Kies je personage</div>
+    ${avPicker()}
+    ${err?`<p class="nkv no">${esc(err)}</p>`:''}
+    ${pre?`<div class="row"><button class="btn" id="joinGo">Meedoen met room ${esc(pre.toUpperCase())}</button></div>
+      <p style="margin:12px 0 4px;font-size:13px">Of begin zelf een room:</p><div class="row"><button class="btn alt" id="newRoom">Nieuwe room</button></div>`
+    :`<div class="row"><button class="btn" id="newRoom">Nieuwe room maken</button></div>
+      <p style="margin:14px 0 6px;font-size:13px">Of vul de code van een vriend in:</p>
+      <div style="display:flex;gap:8px"><input class="inp" id="mpCode" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em;text-align:center"><button class="btn" id="joinGo" style="flex:none;min-width:110px">Meedoen</button></div>`}
+    <div class="row"><button class="btn alt" id="mBack">Terug</button></div>
+  </div></div>`;
+  document.querySelectorAll('#multiSheet [data-av]').forEach(b=>b.onclick=()=>{SETUP.av=+b.dataset.av;lsSet('bollen-av',SETUP.av);
+    MPS.name=$('#mpName').value;showMulti(code,err);});
+  $('#newRoom').onclick=()=>{snd.unlock();mpGo(null);};
+  $('#joinGo').onclick=()=>{snd.unlock();const c=pre||$('#mpCode').value;if(!c.trim()){showMulti(null,'Vul de code van de room in.');return;}mpGo(c);};
+  $('#mBack').onclick=()=>{try{history.replaceState(null,'',location.pathname);}catch(e){}showStart();};
+}
+function shareLink(code){return location.origin+'/?room='+code;}
+function shareText(code){return `Kom Bollen met me spelen! Room ${code}: ${shareLink(code)}`;}
+function showLobby(){
+  const m=MP&&MP.lobby;if(!m)return;
+  const ae=document.activeElement;
+  if(ae&&ae.id==='lbName'&&$('#lobbySheet'))return; // niet storen tijdens typen
+  const n=m.players.length,bots=Math.max(0,m.total-n);
+  const share=!!navigator.share;
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet" id="lobbySheet">
+    <h2>Room <span class="code">${m.code}</span></h2>
+    <p style="margin:6px 0 10px">Stuur de link naar je vrienden. Ze doen direct mee, een account is niet nodig.</p>
+    <div class="row" style="margin-top:0"><button class="btn" id="invWa">WhatsApp</button>${share?'<button class="btn alt" id="invShare">Delen…</button>':''}<button class="btn alt" id="invCopy">Kopieer link</button></div>
+    <div class="cap" style="margin:16px 0 4px">Aan tafel (${n})</div>
+    ${m.players.map((p,i)=>`<div class="lobbyp${p.on?'':' offl'}"><div class="mav" style="background-image:url(assets/av${p.av}.jpg)"></div><span>${esc(p.name)}${i===m.me?' (jij)':''}</span>${p.host?'<small>host</small>':''}${p.on?'':'<small>offline</small>'}</div>`).join('')}
+    <div class="cap" style="margin:14px 0 4px">Jouw naam en personage</div>
+    <input class="inp" id="lbName" maxlength="14" value="${esc(MPS.name)}" autocomplete="off">
+    ${avPicker()}
+    ${m.host?`<div class="cap" style="margin:16px 0 6px">Aantal spelers aan tafel</div>
+      <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===m.total?' on':''}" data-total="${k}" ${k<m.minTotal?'disabled':''}>${k}</button>`).join('')}</div>
+      <p style="margin-top:8px;font-size:13px">${n} ${n===1?'speler':'spelers'}${bots?`, de computer vult aan met ${bots}`:''}.</p>
+      <div class="row"><button class="btn" id="lbStart">Start spel</button></div>`
+    :`<p style="margin:16px 0 4px">Wachten tot de host het spel start…</p>`}
+    <div class="row"><button class="btn alt" id="lbLeave">Verlaten</button></div>
+  </div></div>`;
+  const link=shareLink(m.code),txt=shareText(m.code);
+  $('#invWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+  const sh=$('#invShare');if(sh)sh.onclick=()=>navigator.share({title:'Bollen',text:'Kom Bollen met me spelen!',url:link}).catch(()=>{});
+  $('#invCopy').onclick=()=>{
+    const done=()=>toast('Link gekopieerd');
+    if(navigator.clipboard)navigator.clipboard.writeText(link).then(done,()=>prompt('Kopieer deze link',link));
+    else prompt('Kopieer deze link',link);
+  };
+  document.querySelectorAll('#lobbySheet [data-av]').forEach(b=>b.onclick=()=>{SETUP.av=+b.dataset.av;lsSet('bollen-av',SETUP.av);mpSend({t:'profile',name:MPS.name,av:SETUP.av});});
+  const nm=$('#lbName');
+  nm.onchange=()=>{MPS.name=nm.value.trim()||MPS.name;lsSet('bollen-naam',MPS.name);mpSend({t:'profile',name:MPS.name,av:SETUP.av});};
+  document.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>mpSend({t:'seats',total:+b.dataset.total}));
+  const st=$('#lbStart');if(st)st.onclick=()=>{snd.unlock();if(music.style!=='uit')music.ensure();mpSend({t:'start'});};
+  $('#lbLeave').onclick=mpLeave;
+}
+
+
+function showStart(){
+  hide3d();
+  const np=SETUP.np,p=plan(np);
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
+    <img class="logo" src="assets/logo.jpg" alt="Bollen">
+    ${window.BOLLEN_MP?`<div class="seg" style="margin:10px 0 4px"><button class="segbtn on" id="mSingle">Tegen de computer</button><button class="segbtn" id="mMulti">Met vrienden</button></div>`:''}
+    <p>Jij tegen de computer. 32 kaarten, van de zeven tot en met de aas.</p>
+    <div class="cap" style="margin:14px 0 6px">Aantal spelers</div>
+    <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===np?' on':''}" data-np="${k}">${k}</button>`).join('')}</div>
+    <div class="cap" style="margin:14px 0 6px">Kies je personage</div>
+    <div class="avpick">${[0,1,2,3,4,5,6,7,8].map(i=>`<button class="avb${i===SETUP.av?' on':''}" data-av="${i}" style="background-image:url(assets/av${i}.jpg)" aria-label="Personage ${i+1}"></button>`).join('')}</div>
+    <p style="margin-top:8px;font-size:13px">Jij en ${np-1} computerspeler${np-1===1?'':'s'}, met namen uit Gaston, Robert, Rudolf, Jurre, Bas, Alex en Rick. ${p.rounds.length} rondes: van 1 tot ${p.max} kaarten omhoog, dan nog een ronde van ${p.max} zonder troef, en weer terug naar 1.</p>
+    <ul>
+      <li>Introductie: iedereen trekt een open kaart. De hoogste kaart deelt als eerste (bij gelijkspel trekken die spelers opnieuw).</li>
+      <li>Bied hoeveel slagen je haalt. De deler biedt als laatste en mag niet zo bieden dat alle biedingen samen precies het aantal slagen zijn (behalve bij 1 en 2 kaarten).</li>
+      <li>Kleur bekennen is verplicht. Kun je niet bekennen, dan mag je troeven of afgooien.</li>
+      <li>Raak: 1 punt per geboden slag, een bod van 0 levert 0 punten op. Mis: een bol, min 5. Heeft iedereen een bol, dan wordt de ronde opnieuw gespeeld.</li>
+    </ul>
+    ${soundPicker()}
+    <div class="row"><button class="btn" id="go">Start spel</button></div></div></div>`;
+  document.querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{SETUP.np=+b.dataset.np;showStart();});
+  document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{SETUP.av=+b.dataset.av;try{localStorage.setItem('bollen-av',SETUP.av);}catch(e){}showStart();});
+  bindSound(showStart);
+  const mm=$('#mMulti');if(mm)mm.onclick=()=>showMulti();
+  $('#go').onclick=()=>{snd.unlock();if(music.style!=='uit')music.ensure();$('#overlay').innerHTML='';newGame(SETUP.np);};
+}
+
+try{snd.on=localStorage.getItem('bollen-geluid')!=='0';const ms=localStorage.getItem('bollen-muziek');if(ms&&music.NAMES[ms])music.style=ms;else music.style='pop';}catch(e){}
+try{const sa=+localStorage.getItem('bollen-av');if(sa>=0&&sa<9&&localStorage.getItem('bollen-av')!==null)SETUP.av=sa;}catch(e){}
+document.addEventListener('pointerdown',()=>{snd.unlock();if(music.style!=='uit')music.ensure();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)music.next=0;});
+showStart();
+if(window.BOLLEN_MP){
+  const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
+  if(rc){if(lsGet('bollen-tok-'+rc)&&MPS.name)mpGo(rc);else showMulti(rc);}
+}
+</script>
+</body>
+</html>

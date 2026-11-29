@@ -1,0 +1,412 @@
+// Bollen online: autoritatieve server met dezelfde regels als de single-player versie.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {WebSocketServer} from 'ws';
+import E from './engine.cjs';
+
+const __dir=path.dirname(fileURLToPath(import.meta.url));
+const PUB=path.join(__dir,'public');
+const PORT=process.env.PORT||8080;
+const TURN_MS=+process.env.TURN_MS||30000;
+const TEST=!!process.env.BOLLEN_FAST;          // snelle timers voor tests
+const D=ms=>TEST?Math.max(5,Math.round(ms/50)):ms;
+
+const POOL=['Gaston','Robert','Rudolf','Jurre','Bas','Alex','Rick'];
+const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6};
+const SUITS=['s','h','c','d'];
+const shuffle=E.shuffle;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+
+function plan(np){
+  const max=Math.min(7,Math.floor(31/np));
+  const rounds=[];
+  for(let i=1;i<=max;i++)rounds.push(i);
+  rounds.push(max);
+  for(let i=max;i>=1;i--)rounds.push(i);
+  return{rounds,max};
+}
+const deck=()=>shuffle(E.cards());
+const sortHand=h=>h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.r-a.r);
+
+/* ---------- rooms ---------- */
+const rooms=new Map();
+const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newCode(){
+  for(;;){
+    let c='';for(let i=0;i<4;i++)c+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];
+    if(!rooms.has(c))return c;
+  }
+}
+const send=(ws,o)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
+const online=p=>p.human&&p.ws&&p.ws.readyState===1;
+
+function makeRoom(){
+  const code=newCode();
+  const R={code,phase:'lobby',total:4,players:[],hostTok:null,t:null,dl:null,touched:Date.now(),
+    rid:0,nudgeAt:{}};
+  rooms.set(code,R);
+  return R;
+}
+function cleanName(raw,R,self){
+  let n=String(raw||'').replace(/[<>&"]/g,'').trim().slice(0,14)||'Speler';
+  if(n.toLowerCase()==='jij')n='Jij2';
+  const taken=x=>R.players.some(p=>p!==self&&p.human&&p.name.toLowerCase()===x.toLowerCase());
+  let c=n,k=2;
+  while(taken(c))c=n.slice(0,12)+' '+k++;
+  return c;
+}
+function freeAv(R,want,self){
+  const used=new Set(R.players.filter(p=>p!==self&&p.human).map(p=>p.av));
+  let a=Number.isInteger(want)&&want>=0&&want<9?want:0;
+  if(used.has(a))a=[0,1,2,3,4,5,6,7,8].find(x=>!used.has(x));
+  return a;
+}
+const humans=R=>R.players.filter(p=>p.human);
+
+/* ---------- snapshots ---------- */
+function snapshot(R,p){
+  const me=R.players.indexOf(p);
+  if(R.phase==='lobby'){
+    const hs=humans(R);
+    return{t:'lobby',code:R.code,me:hs.indexOf(p),host:p.tok===R.hostTok,total:R.total,minTotal:Math.max(3,hs.length),
+      players:hs.map(q=>({name:q.name,av:q.av,on:online(q),host:q.tok===R.hostTok}))};
+  }
+  const np=R.players.length;
+  return{t:'state',code:R.code,rid:R.rid,phase:R.phase,np,me,host:p.tok===R.hostTok,
+    players:R.players.map((q,i)=>({name:q.name,av:q.av,human:q.human,on:q.human?(online(q)&&!q.away):true,bid:q.bid,tricks:q.tricks,cnt:q.hand.length})),
+    hand:p.hand,rounds:R.rounds,max:R.max,mid:R.mid,ri:R.ri,n:R.n,dealer:R.dealer,dealer0:R.dealer0,
+    turn:R.turn,trick:R.trick,winner:R.winner,trump:R.trump,trumpCard:R.trumpCard,bidOrder:R.bidOrder,bidIdx:R.bidIdx,
+    totals:R.totals,log:R.log,lastRows:R.lastRows,replay:R.replay,lastWon:R.lastWon,intro:R.intro,hist:R.hist,
+    left:R.dl?Math.max(0,R.dl-Date.now()):null,span:TURN_MS,
+    ready:R.players.map(q=>!!q.ready)};
+}
+function broadcast(R){
+  R.touched=Date.now();
+  for(const p of R.players)if(online(p))send(p.ws,snapshot(R,p));
+}
+
+/* ---------- spelverloop ---------- */
+function clearT(R){clearTimeout(R.t);R.t=null;R.dl=null;}
+function after(R,ms,fn){clearTimeout(R.t);R.t=setTimeout(()=>{R.t=null;fn();},ms);}
+
+function startGame(R){
+  const hs=humans(R);
+  const np=Math.max(R.total,hs.length,3);
+  const names=hs.map(p=>p.name);
+  const avs=new Set(hs.map(p=>p.av));
+  const bots=shuffle(POOL.filter(n=>!names.some(x=>x.toLowerCase()===n.toLowerCase())).slice()).slice(0,np-hs.length);
+  const ps=[...hs];
+  for(const n of bots){
+    let a=AVPREF[n];if(avs.has(a))a=[0,1,2,3,4,5,6,7,8].find(x=>!avs.has(x));
+    avs.add(a);
+    ps.push({tok:null,name:n,av:a,human:false,ws:null});
+  }
+  R.players=shuffle(ps);
+  R.players.forEach(p=>{Object.assign(p,{hand:[],bid:null,tricks:0,ready:false,away:false,to:0});});
+  const{rounds,max}=plan(np);
+  Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:Array(np).fill(0),log:[],trump:null,trumpCard:null,
+    turn:0,trick:[],winner:null,bidOrder:[],bidIdx:0,replay:false,lastWon:-1,lastRows:null,hist:[],intro:null});
+  startIntro(R);
+}
+
+function startIntro(R){
+  const dk=deck();
+  let cands=[...Array(R.players.length).keys()];
+  const rounds=[],ties=[];let dealer0=0;
+  for(;;){
+    const d={};cands.forEach(p=>{d[p]=dk.pop();});
+    rounds.push(d);
+    const mx=Math.max(...cands.map(p=>d[p].r));
+    const top=cands.filter(p=>d[p].r===mx);
+    ties.push(top);
+    if(top.length===1){dealer0=top[0];break;}
+    cands=top;
+  }
+  R.dealer0=dealer0;
+  R.intro={rounds,ties,k:0};
+  R.dealer=rounds.length===1?dealer0:-1;
+  R.phase='intro';
+  broadcast(R);
+  introStep(R);
+}
+function introStep(R){
+  after(R,D(2400),()=>{
+    const I=R.intro;
+    if(I.k<I.rounds.length-1){
+      I.k++;
+      if(I.k===I.rounds.length-1)R.dealer=R.dealer0;
+      broadcast(R);introStep(R);
+    }else startRound(R,false);
+  });
+}
+
+function startRound(R,replay){
+  if(!replay)R.ri++;
+  R.rid++;
+  R.replay=false;R.lastWon=-1;R.hist=[];
+  const np=R.players.length;
+  const n=R.rounds[R.ri];R.n=n;
+  R.dealer=(R.dealer0+R.ri)%np;
+  const dk=deck();
+  R.players.forEach(p=>{p.hand=dk.splice(0,n);sortHand(p.hand);p.bid=null;p.tricks=0;p.ready=false;});
+  const middle=R.ri===R.mid;
+  R.trumpCard=(dk.length&&!middle)?dk[0]:null;
+  R.trump=R.trumpCard?R.trumpCard.s:null;
+  R.phase='bid';
+  R.bidOrder=[...Array(np).keys()].map(k=>(R.dealer+1+k)%np);
+  R.bidIdx=0;R.turn=R.bidOrder[0];
+  R.trick=[];R.winner=null;
+  broadcast(R);schedule(R);
+}
+
+function forb(R){
+  const np=R.players.length;
+  if(R.bidIdx!==np-1)return -1;
+  const sum=R.bidOrder.slice(0,np-1).reduce((a,i)=>a+R.players[i].bid,0);
+  return E.forbidden(sum,R.n,true);
+}
+function legalFor(R,p){return E.legal(p.hand,R.trick);}
+
+function schedule(R){
+  clearT(R);
+  if(R.phase!=='bid'&&R.phase!=='play')return;
+  const p=R.players[R.turn];
+  if(p.human&&online(p)&&!p.away){
+    R.dl=Date.now()+TURN_MS;
+    R.t=setTimeout(()=>{R.t=null;p.to++;if(p.to>=2)p.away=true;auto(R);},TURN_MS+(TEST?0:400));
+    R.t.unref?.();
+    // dl wordt in de volgende broadcast meegestuurd; stuur direct opnieuw
+    broadcast(R);
+  }else{
+    const ms=!p.human?D(700+Math.random()*500):online(p)?D(1100):D(5000); // offline: korte respijt
+    R.t=setTimeout(()=>{R.t=null;auto(R);},ms);
+  }
+}
+
+function auto(R){
+  const p=R.players[R.turn];
+  if(R.phase==='bid'){
+    const f=forb(R);
+    const e=E.estimate(p.hand,R.trump,R.n,R.players.length)+(Math.random()-.5)*.6;
+    let b=Math.max(0,Math.min(R.n,Math.round(e)));
+    if(b===f){b=e>=f?f+1:f-1;if(b>R.n)b=f-1;if(b<0)b=f+1;}
+    doBid(R,R.turn,b);
+  }else if(R.phase==='play'){
+    const L=legalFor(R,p);
+    doPlay(R,R.turn,E.choose(L,R.trick,p.bid-p.tricks,R.trump));
+  }
+}
+
+function doBid(R,i,v){
+  const p=R.players[i];
+  p.bid=v;R.bidIdx++;
+  if(R.bidIdx>=R.players.length){R.phase='play';R.turn=(R.dealer+1)%R.players.length;}
+  else R.turn=R.bidOrder[R.bidIdx];
+  broadcast(R);schedule(R);
+}
+function doPlay(R,i,c){
+  const p=R.players[i];
+  const k=p.hand.findIndex(x=>E.same(x,c));
+  if(k<0)return;
+  p.hand.splice(k,1);
+  R.trick.push({p:i,c:{s:c.s,r:c.r}});
+  const np=R.players.length;
+  if(R.trick.length===np){
+    R.phase='resolve';R.winner=E.winner(R.trick,R.trump);
+    clearT(R);broadcast(R);
+    after(R,D(1700),()=>resolveTrick(R));
+    return;
+  }
+  R.turn=(i+1)%np;
+  broadcast(R);schedule(R);
+}
+function resolveTrick(R){
+  const w=R.winner;
+  R.hist.push({cards:R.trick.map(t=>({p:t.p,c:t.c})),winner:w});
+  R.players[w].tricks++;R.lastWon=w;
+  R.trick=[];R.winner=null;
+  if(R.players[0].hand.length===0){endRound(R);return;}
+  R.phase='play';R.turn=w;
+  broadcast(R);schedule(R);
+}
+function endRound(R){
+  const rows=R.players.map(p=>{const hit=p.bid===p.tricks;return{bid:p.bid,tricks:p.tricks,pts:hit?p.bid:-5,bol:!hit};});
+  R.lastRows=rows;
+  if(rows.every(r=>r.bol)){R.replay=true;R.phase='summary';}
+  else{
+    R.replay=false;
+    rows.forEach((r,i)=>{R.totals[i]+=r.pts;});
+    R.log.push({n:R.n,rows,idx:R.ri});
+    R.phase=R.ri>=R.rounds.length-1?'end':'summary';
+  }
+  R.players.forEach(p=>{p.ready=!p.human;});
+  clearT(R);
+  if(R.phase==='summary')R.dl=Date.now()+TURN_MS;
+  broadcast(R);
+  if(R.phase==='summary'){
+    after(R,TURN_MS,()=>nextRound(R));
+    checkReady(R);
+  }
+}
+function checkReady(R){
+  if(R.phase!=='summary')return;
+  if(R.players.every(p=>p.ready||!online(p)||p.away))nextRound(R);
+}
+function nextRound(R){
+  if(R.phase!=='summary')return;
+  clearT(R);
+  startRound(R,R.replay);
+}
+function toLobby(R){
+  clearT(R);
+  R.phase='lobby';
+  R.players=humans(R);
+  R.players.forEach(p=>{p.hand=[];p.ready=false;});
+  broadcast(R);
+}
+
+/* ---------- berichten ---------- */
+function onMsg(ws,raw){
+  let m;try{m=JSON.parse(raw);}catch{return;}
+  if(!m||typeof m.t!=='string')return;
+  if(m.t==='ping'){send(ws,{t:'pong'});return;}
+  if(m.t==='create'||m.t==='join'){
+    let R,p;
+    if(m.t==='create'){R=makeRoom();}
+    else{
+      R=rooms.get(String(m.code||'').toUpperCase().trim());
+      if(!R){send(ws,{t:'err',code:'noroom',msg:'Die room bestaat niet (meer).'});return;}
+    }
+    p=m.tok?R.players.find(q=>q.human&&q.tok===m.tok):null;
+    if(!p){
+      if(R.phase!=='lobby'){send(ws,{t:'err',code:'started',msg:'Dit spel is al begonnen.'});return;}
+      if(humans(R).length>=6){send(ws,{t:'err',code:'full',msg:'Deze room zit vol (6 spelers).'});return;}
+      p={tok:crypto.randomBytes(12).toString('hex'),human:true,hand:[],bid:null,tricks:0,ready:false,away:false,to:0};
+      R.players.push(p);
+      if(!R.hostTok)R.hostTok=p.tok;
+    }
+    if(p.ws&&p.ws!==ws){try{p.ws.close();}catch{}}
+    p.ws=ws;ws.R=R;ws.p=p;p.away=false;
+    if(R.phase==='lobby'||!p.name){p.name=cleanName(m.name,R,p);p.av=freeAv(R,m.av,p);}
+    send(ws,{t:'joined',code:R.code,tok:p.tok});
+    if(R.phase==='lobby')R.total=Math.max(R.total,Math.max(3,humans(R).length));
+    broadcast(R);
+    if(R.phase==='bid'||R.phase==='play'){ // terug aan tafel: klok opnieuw laten lopen als jij aan de beurt bent
+      if(R.players[R.turn]===p)schedule(R);
+    }
+    return;
+  }
+  const R=ws.R,p=ws.p;
+  if(!R||!p)return;
+  const i=R.players.indexOf(p);
+  p.away=false;
+  switch(m.t){
+    case 'profile':
+      if(R.phase==='lobby'){p.name=cleanName(m.name,R,p);p.av=freeAv(R,m.av,p);broadcast(R);}
+      break;
+    case 'seats':
+      if(R.phase==='lobby'&&p.tok===R.hostTok){
+        R.total=Math.min(6,Math.max(3,Math.max(humans(R).length,+m.total||4)));broadcast(R);
+      }
+      break;
+    case 'start':
+      if(R.phase==='lobby'&&p.tok===R.hostTok)startGame(R);
+      break;
+    case 'bid':
+      if(R.phase==='bid'&&R.turn===i&&Number.isInteger(m.v)&&m.v>=0&&m.v<=R.n&&m.v!==forb(R)){p.to=0;doBid(R,i,m.v);}
+      break;
+    case 'play':{
+      if(R.phase!=='play'||R.turn!==i||!m.c)break;
+      const c=legalFor(R,p).find(x=>x.s===m.c.s&&x.r===m.c.r);
+      if(c){p.to=0;doPlay(R,i,c);}
+      break;}
+    case 'next':
+      if(R.phase==='summary'){p.ready=true;broadcast(R);checkReady(R);}
+      break;
+    case 'again':
+      if(R.phase==='end'&&p.tok===R.hostTok)toLobby(R);
+      break;
+    case 'nudge':{
+      if(R.phase!=='bid'&&R.phase!=='play')break;
+      const tgt=R.players[R.turn];
+      if(!tgt||tgt===p||!online(tgt))break;
+      const now=Date.now();
+      if(now-(R.nudgeAt[p.tok]||0)<(TEST?50:8000))break;
+      R.nudgeAt[p.tok]=now;
+      send(tgt.ws,{t:'nudge',from:p.name});
+      send(ws,{t:'nudged',to:tgt.name});
+      break;}
+    case 'leave':
+      leave(R,p,ws);
+      break;
+  }
+}
+function leave(R,p,ws){
+  ws.R=null;ws.p=null;
+  if(R.phase==='lobby'){
+    R.players=R.players.filter(q=>q!==p);
+    if(R.hostTok===p.tok)R.hostTok=humans(R)[0]?.tok||null;
+    if(!R.players.length){rooms.delete(R.code);return;}
+    broadcast(R);
+  }else{
+    p.ws=null;p.away=true;
+    broadcast(R);
+    if(R.phase==='summary')checkReady(R);
+  }
+}
+function onClose(ws){
+  const R=ws.R,p=ws.p;
+  if(!R||!p||p.ws!==ws)return;
+  p.ws=null;
+  if(R.phase==='lobby'){
+    // korte respijt zodat een telefoon die even sluit niet direct uit de lobby valt
+    setTimeout(()=>{if(R.phase==='lobby'&&!online(p)){R.players=R.players.filter(q=>q!==p);
+      if(R.hostTok===p.tok)R.hostTok=humans(R)[0]?.tok||null;
+      if(!R.players.length)rooms.delete(R.code);else broadcast(R);}},D(30000));
+  }else{
+    broadcast(R);
+    if(R.phase==='summary')checkReady(R);
+    if((R.phase==='bid'||R.phase==='play')&&R.players[R.turn]===p)schedule(R);
+  }
+}
+
+/* ---------- http ---------- */
+const MIME={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'};
+const server=http.createServer((req,res)=>{
+  let u=decodeURIComponent((req.url||'/').split('?')[0]);
+  if(u==='/healthz'){res.end('ok');return;}
+  if(u==='/'||u==='')u='/index.html';
+  const f=path.normalize(path.join(PUB,u));
+  if(!f.startsWith(PUB)){res.statusCode=403;res.end();return;}
+  fs.readFile(f,(err,buf)=>{
+    if(err){res.statusCode=404;res.end('niet gevonden');return;}
+    const ext=path.extname(f);
+    res.setHeader('Content-Type',MIME[ext]||'application/octet-stream');
+    if(ext==='.html'){
+      res.setHeader('Cache-Control','no-cache');
+      res.end(buf.toString().replace('<!--MP-->','<script>window.BOLLEN_MP=1</script>'));
+    }else{
+      res.setHeader('Cache-Control','public, max-age=86400');
+      res.end(buf);
+    }
+  });
+});
+const wss=new WebSocketServer({server,path:'/ws',maxPayload:4096});
+wss.on('connection',ws=>{
+  ws.isAlive=true;
+  ws.on('pong',()=>{ws.isAlive=true;});
+  ws.on('message',d=>onMsg(ws,d.toString()));
+  ws.on('close',()=>onClose(ws));
+  ws.on('error',()=>{});
+});
+setInterval(()=>{
+  wss.clients.forEach(ws=>{if(!ws.isAlive){ws.terminate();return;}ws.isAlive=false;try{ws.ping();}catch{}});
+  const now=Date.now();
+  for(const [c,R] of rooms){
+    if(!humans(R).some(online)&&now-R.touched>3*3600*1000){clearT(R);rooms.delete(c);}
+  }
+},25000);
+server.listen(PORT,()=>console.log('Bollen luistert op poort '+PORT));
