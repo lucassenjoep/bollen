@@ -543,8 +543,40 @@ const NAMEOF={s:'schoppen',h:'harten',c:'klaveren',d:'ruiten'};
 const RL={11:'B',12:'V',13:'H',14:'A'};
 const rl=r=>RL[r]||String(r);
 const isRed=s=>s==='h'||s==='d';
-const POOL=['Gaston','Robert','Rudolf','Jurre','Bas','Alex','Rick'];
+const POOL=['Gaston','Robert','Remko','Rudolf','Jurre','Bas','Alex','Rick'];
 let G=null;
+/* ---------- persoonlijkheden van de computerspelers ---------- */
+const PERS={
+  Robert:{bias:0,noise:.6,err:0,pace:1},
+  Remko:{bias:0,noise:.6,err:0,pace:1},
+  Alex:{bias:0,noise:.6,err:0,pace:1},
+  Gaston:{bias:0,noise:.6,err:0,pace:1},
+  Jurre:{bias:0,noise:.6,err:0,pace:1},
+  Rudolf:{bias:0,noise:.6,err:0,pace:1},
+  Bas:{bias:0,noise:.6,err:0,pace:1},
+  Rick:{bias:0,noise:.6,err:0,pace:1}
+};
+function persOf(n){return PERS[n]||{bias:0,noise:.6,err:.03,pace:1};}
+function persBid(name,e0,n,f,behind){
+  const P=persOf(name);
+  let nz=P.noise;if(P.tilt)nz*=1+Math.min(1.5,Math.max(0,behind)/25);
+  let x=e0+P.bias+(Math.random()-.5)*nz;
+  let b;
+  if(P.loose&&Math.random()<P.loose)b=Math.floor(Math.random()*(Math.min(n,Math.ceil(n*.7))+1));
+  else if(P.zero&&x<P.zero)b=0;
+  else{b=Math.round(x);if(P.minBid&&b===0&&x>=P.minBid)b=1;}
+  b=Math.max(0,Math.min(n,b));
+  if(b===f){b=x>=f?f+1:f-1;if(b>n)b=f-1;if(b<0)b=f+1;}
+  return b;
+}
+function persErr(name,behind){const P=persOf(name);return P.err+(P.tilt?Math.min(.4,Math.max(0,behind)/35):0);}
+function persMove(name,behind,L,choice){
+  if(L.length>1&&Math.random()<persErr(name,behind)){
+    const o=L.filter(c=>!(c.s===choice.s&&c.r===choice.r));
+    if(o.length)return o[Math.floor(Math.random()*o.length)];
+  }
+  return choice;
+}
 const SETUP={np:4,av:7};
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -561,7 +593,7 @@ function plan(np){
   return{rounds,max};
 }
 
-const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6};
+const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6,Remko:8};
 function assignAv(names,human){
   const used=new Set([human]),out=[human];
   names.slice(1).forEach(n=>{
@@ -642,8 +674,8 @@ function startRound(replay){
 function schedule(){
   clearTimeout(G.t);
   if(G.turn===0)return;
-  if(G.phase==='bid')G.t=setTimeout(()=>botBid(G.turn),700);
-  else if(G.phase==='play')G.t=setTimeout(()=>botPlay(G.turn),800);
+  if(G.phase==='bid')G.t=setTimeout(()=>botBid(G.turn),700*persOf(G.players[G.turn].name).pace);
+  else if(G.phase==='play')G.t=setTimeout(()=>botPlay(G.turn),800*persOf(G.players[G.turn].name).pace);
 }
 
 function forbidden(){
@@ -692,16 +724,10 @@ function estimate(hand,trump,n,np){
   return e*(trump?1:1.4)*(4/np);
 }
 
+function behindOf(p){return Math.max(...G.total)-G.total[p];}
 function botBid(p){
-  const e=estimate(G.players[p].hand,G.trump,G.n,G.np)+(Math.random()-.5)*.6;
-  let b=Math.max(0,Math.min(G.n,Math.round(e)));
-  const f=forbidden();
-  if(b===f){
-    b=e>=f?f+1:f-1;
-    if(b>G.n)b=f-1;
-    if(b<0)b=f+1;
-  }
-  placeBid(p,b);
+  const e=estimate(G.players[p].hand,G.trump,G.n,G.np);
+  placeBid(p,persBid(G.players[p].name,e,G.n,forbidden(),behindOf(p)));
 }
 
 function legal(p){
@@ -774,7 +800,7 @@ function botPlay(p){
     if(need>0)choice=win.length?win[0]:lose[0];
     else choice=lose.length?lose[lose.length-1]:win[0];
   }
-  play(p,choice);
+  play(p,persMove(pl.name,behindOf(p),L,choice));
 }
 
 function endRound(){
@@ -1538,7 +1564,7 @@ function showStart(){
     <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===np?' on':''}" data-np="${k}">${k}</button>`).join('')}</div>
     <div class="cap" style="margin:14px 0 6px">Kies je personage</div>
     <div class="avpick">${[0,1,2,3,4,5,6,7,8].map(i=>`<button class="avb${i===SETUP.av?' on':''}" data-av="${i}" style="background-image:url(assets/av${i}.jpg)" aria-label="Personage ${i+1}"></button>`).join('')}</div>
-    <p style="margin-top:8px;font-size:13px">Jij en ${np-1} computerspeler${np-1===1?'':'s'}, met namen uit Gaston, Robert, Rudolf, Jurre, Bas, Alex en Rick. ${p.rounds.length} rondes: van 1 tot ${p.max} kaarten omhoog, dan nog een ronde van ${p.max} zonder troef, en weer terug naar 1.</p>
+    <p style="margin-top:8px;font-size:13px">Jij en ${np-1} computerspeler${np-1===1?'':'s'}, met namen uit Gaston, Robert, Remko, Rudolf, Jurre, Bas, Alex en Rick. Elk heeft een eigen speelstijl. ${p.rounds.length} rondes: van 1 tot ${p.max} kaarten omhoog, dan nog een ronde van ${p.max} zonder troef, en weer terug naar 1.</p>
     <ul>
       <li>Introductie: iedereen trekt een open kaart. De hoogste kaart deelt als eerste (bij gelijkspel trekken die spelers opnieuw).</li>
       <li>Bied hoeveel slagen je haalt. De deler biedt als laatste en mag niet zo bieden dat alle biedingen samen precies het aantal slagen zijn (behalve bij 1 en 2 kaarten).</li>

@@ -14,8 +14,41 @@ const TURN_MS=+process.env.TURN_MS||30000;
 const TEST=!!process.env.BOLLEN_FAST;          // snelle timers voor tests
 const D=ms=>TEST?Math.max(5,Math.round(ms/50)):ms;
 
-const POOL=['Gaston','Robert','Rudolf','Jurre','Bas','Alex','Rick'];
-const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6};
+const POOL=['Gaston','Robert','Remko','Rudolf','Jurre','Bas','Alex','Rick'];
+const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6,Remko:8};
+/* ---------- persoonlijkheden van de computerspelers ---------- */
+const PERS={
+  Robert:{bias:0,noise:.6,err:0,pace:1},
+  Remko:{bias:0,noise:.6,err:0,pace:1},
+  Alex:{bias:0,noise:.6,err:0,pace:1},
+  Gaston:{bias:0,noise:.6,err:0,pace:1},
+  Jurre:{bias:0,noise:.6,err:0,pace:1},
+  Rudolf:{bias:0,noise:.6,err:0,pace:1},
+  Bas:{bias:0,noise:.6,err:0,pace:1},
+  Rick:{bias:0,noise:.6,err:0,pace:1}
+};
+function persOf(n){return PERS[n]||{bias:0,noise:.6,err:.03,pace:1};}
+function persBid(name,e0,n,f,behind){
+  const P=persOf(name);
+  let nz=P.noise;if(P.tilt)nz*=1+Math.min(1.5,Math.max(0,behind)/25);
+  let x=e0+P.bias+(Math.random()-.5)*nz;
+  let b;
+  if(P.loose&&Math.random()<P.loose)b=Math.floor(Math.random()*(Math.min(n,Math.ceil(n*.7))+1));
+  else if(P.zero&&x<P.zero)b=0;
+  else{b=Math.round(x);if(P.minBid&&b===0&&x>=P.minBid)b=1;}
+  b=Math.max(0,Math.min(n,b));
+  if(b===f){b=x>=f?f+1:f-1;if(b>n)b=f-1;if(b<0)b=f+1;}
+  return b;
+}
+function persErr(name,behind){const P=persOf(name);return P.err+(P.tilt?Math.min(.4,Math.max(0,behind)/35):0);}
+function persMove(name,behind,L,choice){
+  if(L.length>1&&Math.random()<persErr(name,behind)){
+    const o=L.filter(c=>!(c.s===choice.s&&c.r===choice.r));
+    if(o.length)return o[Math.floor(Math.random()*o.length)];
+  }
+  return choice;
+}
+
 const SUITS=['s','h','c','d'];
 const shuffle=E.shuffle;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -181,7 +214,7 @@ function schedule(R){
     // dl wordt in de volgende broadcast meegestuurd; stuur direct opnieuw
     broadcast(R);
   }else{
-    const ms=!p.human?D(700+Math.random()*500):online(p)?D(1100):D(5000); // offline: korte respijt
+    const ms=!p.human?D((700+Math.random()*500)*persOf(p.name).pace):online(p)?D(1100):D(5000); // offline: korte respijt
     R.t=setTimeout(()=>{R.t=null;auto(R);},ms);
   }
 }
@@ -190,13 +223,15 @@ function auto(R){
   const p=R.players[R.turn];
   if(R.phase==='bid'){
     const f=forb(R);
-    const e=E.estimate(p.hand,R.trump,R.n,R.players.length)+(Math.random()-.5)*.6;
-    let b=Math.max(0,Math.min(R.n,Math.round(e)));
-    if(b===f){b=e>=f?f+1:f-1;if(b>R.n)b=f-1;if(b<0)b=f+1;}
+    const e=E.estimate(p.hand,R.trump,R.n,R.players.length);
+    const bh=Math.max(...R.totals)-R.totals[R.turn];
+    const b=p.human?Math.max(0,Math.min(R.n,Math.round(e+(Math.random()-.5)*.6))):persBid(p.name,e,R.n,f,bh);
     doBid(R,R.turn,b);
   }else if(R.phase==='play'){
     const L=legalFor(R,p);
-    doPlay(R,R.turn,E.choose(L,R.trick,p.bid-p.tricks,R.trump));
+    let ch=E.choose(L,R.trick,p.bid-p.tricks,R.trump);
+    if(!p.human)ch=persMove(p.name,Math.max(...R.totals)-R.totals[R.turn],L,ch);
+    doPlay(R,R.turn,ch);
   }
 }
 
