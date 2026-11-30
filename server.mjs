@@ -108,7 +108,7 @@ const online=p=>p.human&&p.ws&&p.ws.readyState===1;
 function makeRoom(){
   const code=newCode();
   const R={code,phase:'lobby',total:4,players:[],hostTok:null,t:null,dl:null,touched:Date.now(),
-    rid:0,nudgeAt:{}};
+    rid:0,nudgeAt:{},chat:[]};
   rooms.set(code,R);
   return R;
 }
@@ -351,16 +351,34 @@ function onMsg(ws,raw){
     }
     p=m.tok?R.players.find(q=>q.human&&q.tok===m.tok):null;
     if(!p){
-      if(R.phase!=='lobby'){send(ws,{t:'err',code:'started',msg:'Dit spel is al begonnen.'});return;}
+      if(R.phase!=='lobby'){
+        // later instappen: neem de plek van een computerspeler over (met kaarten, bod en punten)
+        const bots=R.players.map((q,i)=>({q,i})).filter(x=>!x.q.human);
+        if(!bots.length){send(ws,{t:'err',code:'started',msg:'Dit spel is al begonnen en er is geen computerspeler om over te nemen.'});return;}
+        const pick=bots.find(x=>x.i===m.take);
+        if(!pick){
+          send(ws,{t:'pick',code:R.code,seats:bots.map(x=>({i:x.i,name:x.q.name,av:x.q.av,pts:R.totals[x.i]}))});
+          return;
+        }
+        p=pick.q;p.oldName=p.name;
+        const used=new Set(R.players.filter(q=>q!==p).map(q=>q.av));
+        let a=Number.isInteger(m.av)&&m.av>=0&&m.av<9?m.av:0;
+        if(used.has(a))a=[0,1,2,3,4,5,6,7,8].find(x=>!used.has(x));
+        Object.assign(p,{tok:crypto.randomBytes(12).toString('hex'),human:true,name:cleanName(m.name,R,p),av:a,ws:null,away:false,to:0,ready:false});
+        if(!R.hostTok)R.hostTok=p.tok;
+        chatSys(R,p.name+' neemt de plek van '+pick.q.oldName+' over');
+      }else{
       if(humans(R).length>=6){send(ws,{t:'err',code:'full',msg:'Deze room zit vol (6 spelers).'});return;}
       p={tok:crypto.randomBytes(12).toString('hex'),human:true,hand:[],bid:null,tricks:0,ready:false,away:false,to:0};
       R.players.push(p);
       if(!R.hostTok)R.hostTok=p.tok;
+      }
     }
     if(p.ws&&p.ws!==ws){try{p.ws.close();}catch{}}
     p.ws=ws;ws.R=R;ws.p=p;p.away=false;
     if(R.phase==='lobby'||!p.name){p.name=cleanName(m.name,R,p);p.av=freeAv(R,m.av,p);}
     send(ws,{t:'joined',code:R.code,tok:p.tok});
+    send(ws,{t:'chathist',msgs:R.chat});
     if(R.phase==='lobby')R.total=Math.max(R.total,Math.max(3,humans(R).length));
     broadcast(R);
     if(R.phase==='bid'||R.phase==='play'){ // terug aan tafel: klok opnieuw laten lopen als jij aan de beurt bent
@@ -408,10 +426,26 @@ function onMsg(ws,raw){
       send(tgt.ws,{t:'nudge',from:p.name});
       send(ws,{t:'nudged',to:tgt.name});
       break;}
+    case 'chat':{
+      const txt=String(m.m||'').replace(/\s+/g,' ').trim().slice(0,200);
+      if(!txt)break;
+      const now=Date.now();
+      if(now-(p.chatAt||0)<(TEST?5:700))break;
+      p.chatAt=now;
+      const msg={id:(R.chatId=(R.chatId||0)+1),from:p.name,av:p.av,m:txt,ts:now};
+      R.chat.push(msg);if(R.chat.length>60)R.chat.shift();
+      R.touched=now;
+      for(const q of R.players)if(online(q))send(q.ws,{t:'chat',msg});
+      break;}
     case 'leave':
       leave(R,p,ws);
       break;
   }
+}
+function chatSys(R,text){
+  const msg={id:(R.chatId=(R.chatId||0)+1),sys:true,m:text,ts:Date.now()};
+  R.chat.push(msg);if(R.chat.length>60)R.chat.shift();
+  for(const q of R.players)if(online(q))send(q.ws,{t:'chat',msg});
 }
 function leave(R,p,ws){
   ws.R=null;ws.p=null;

@@ -190,6 +190,21 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .nkn{font-size:12px;opacity:.6;margin-top:10px}
 
 .seg .segbtn:disabled{opacity:.35}
+#chat{position:fixed;right:10px;bottom:10px;width:min(360px,calc(100vw - 20px));height:min(62vh,470px);background:#1f130cf2;border:1px solid var(--accent);border-radius:16px;z-index:40;display:none;flex-direction:column;box-shadow:0 10px 40px #000c;overflow:hidden}
+#chat .chead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #bc8d4d44;font-family:var(--display);font-weight:800;color:#f2dbb0}
+#chat .chead button{background:none;border:0;color:#f2dbb0;font-size:20px;line-height:1;padding:2px 6px}
+#chat .clist{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+#chat .cm{max-width:86%;align-self:flex-start;background:#3b2518;border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:14px;word-break:break-word}
+#chat .cm b{display:block;font-size:11px;color:var(--gold);margin-bottom:1px}
+#chat .cm.me b{display:none}
+#chat .cm.me{align-self:flex-end;background:#6b4a22;border-radius:12px 12px 3px 12px}
+#chat .cm.sys{align-self:center;background:none;color:#cdb58a;font-size:12px;font-style:italic;text-align:center}
+#chat .cq{display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px 0}
+#chat .cq button{border:1px solid #bc8d4d88;background:#3b2518;color:#f2dbb0;border-radius:999px;padding:4px 10px;font-size:13px}
+#chat form{display:flex;gap:6px;padding:8px 10px 10px}
+#chat input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid #bc8d4d88;background:#140c07;color:#f4e6c8;padding:0 10px;font-size:16px}
+#chat form button{height:40px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(#ffd98a,#c38f4a);color:#2a1a10;font-weight:800}
+.cbadge{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:9px;background:#d9482f;color:#fff;font-size:11px;line-height:16px;text-align:center}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#2a1a10;border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;box-shadow:0 6px 20px #000a;display:none;max-width:90vw;text-align:center}
 .inp{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid #6a5530;background:#1d130c;color:var(--text);font-family:inherit}
 .code{font-family:var(--display);letter-spacing:.22em;color:var(--gold)}
@@ -224,7 +239,7 @@ header{position:relative;z-index:3}
 <body>
 <div id="app"></div>
 <div id="overlay"></div>
-<script src="assets/t3.js?v=20261130j"></script>
+<script src="assets/t3.js?v=20261130l"></script>
 <script>
 /* ---------- geluid ---------- */
 const snd={
@@ -1149,6 +1164,7 @@ function render(){
   $('#app').innerHTML=`
   <header>
     <div class="brand">Bollen<small>${sub}</small></div>
+    ${G.mp?`<button class="btn-s" id="chatBtn">Chat${MP&&MP.unread?`<span class="cbadge">${MP.unread}</span>`:''}</button>`:''}
     <button class="btn-s" id="sndBtn">Geluid</button>
     <button class="btn-s" id="scoreBtn">Score</button>
   </header>
@@ -1182,6 +1198,7 @@ function render(){
   if(T3)sync3d();
 
   $('#scoreBtn').onclick=showScore;
+  {const cb=$('#chatBtn');if(cb)cb.onclick=openChat;}
   $('#sndBtn').onclick=showSound;
   const nx=$('#introNext');if(nx)nx.onclick=introAdvance;
   document.querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>{if(G.phase==='bid'&&G.turn===0)placeBid(0,+b.dataset.bid);});
@@ -1428,9 +1445,48 @@ async function mpGo(code){
   catch(e){MP=null;showMulti(code,'Geen verbinding met de spelserver. Probeer het zo nog eens.');return;}
   mpSend(code?{t:'join',code,tok:MP.tok,name,av:SETUP.av}:{t:'create',name,av:SETUP.av});
 }
+function showPick(m){
+  hide3d();
+  const seats=m.seats.slice().sort((a,b)=>b.pts-a.pts);
+  const hi=seats[0].pts,lo=seats[seats.length-1].pts;
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
+    <h2>Room ${esc(m.code)}</h2>
+    <p style="margin:6px 0 10px">Dit spel is al bezig. Je kunt instappen door de plek van een computerspeler over te nemen. Je krijgt zijn kaarten, bod en punten.</p>
+    ${seats.map(x=>`<button class="btn alt pickseat" data-i="${x.i}" style="display:flex;align-items:center;gap:10px;width:100%;margin:6px 0;text-align:left"><span class="mav" style="background-image:url(assets/av${x.av}.jpg);flex:none"></span><span style="flex:1"><b>${esc(x.name)}</b><br><small>${x.pts} punten${hi!==lo&&x.pts===hi?' · koploper':hi!==lo&&x.pts===lo?' · staat achter':''}</small></span></button>`).join('')}
+    <div class="row"><button class="btn alt" id="pkLeave">Annuleren</button></div>
+  </div></div>`;
+  document.querySelectorAll('.pickseat').forEach(b=>b.onclick=()=>mpSend({t:'join',code:m.code,tok:null,name:MPS.name,av:SETUP.av,take:+b.dataset.i}));
+  $('#pkLeave').onclick=()=>{MP.picking=false;mpLeave();};
+}
+/* ---------- chat ---------- */
+function chatEl(){
+  let c=$('#chat');if(c)return c;
+  c=document.createElement('div');c.id='chat';
+  c.innerHTML=`<div class="chead"><span>Chat</span><button id="chX" aria-label="Sluiten">×</button></div><div class="clist" id="clist"></div>
+    <div class="cq">${['👍','😂','Goed gespeeld!','Pech!','Opschieten 😉'].map(t=>`<button type="button" data-q="${t}">${t}</button>`).join('')}</div>
+    <form id="cform"><input id="cin" maxlength="200" placeholder="Bericht…" autocomplete="off"><button>Stuur</button></form>`;
+  document.body.appendChild(c);
+  $('#chX').onclick=closeChat;
+  c.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>mpSend({t:'chat',m:b.dataset.q}));
+  $('#cform').onsubmit=e=>{e.preventDefault();const i=$('#cin'),v=i.value.trim();if(v){mpSend({t:'chat',m:v});i.value='';}i.focus();};
+  return c;
+}
+function drawChat(){
+  const l=$('#clist');if(!l||!MP)return;
+  l.innerHTML=(MP.chat||[]).map(x=>x.sys?`<div class="cm sys">${esc(x.m)}</div>`:`<div class="cm${x.from===MPS.name?' me':''}"><b>${esc(x.from)}</b>${esc(x.m)}</div>`).join('');
+  l.scrollTop=l.scrollHeight;
+}
+function badgeChat(){
+  document.querySelectorAll('#chatBtn,#lbChat').forEach(b=>{
+    b.querySelectorAll('.cbadge').forEach(x=>x.remove());
+    if(MP&&MP.unread){const s=document.createElement('span');s.className='cbadge';s.textContent=MP.unread;b.appendChild(s);}
+  });
+}
+function openChat(){const c=chatEl();c.style.display='flex';if(MP)MP.unread=0;badgeChat();drawChat();const i=$('#cin');if(i&&!/Mobi|Android/i.test(navigator.userAgent))i.focus();}
+function closeChat(){const c=$('#chat');if(c)c.style.display='none';}
 function mpLeave(){
   if(MP){MP.closing=true;mpSend({t:'leave'});if(MP.code)lsDel('bollen-tok-'+MP.code);try{MP.ws&&MP.ws.close();}catch(e){}}
-  MP=null;G=null;$('#app').innerHTML='';
+  MP=null;G=null;$('#app').innerHTML='';closeChat();
   try{history.replaceState(null,'',location.pathname);}catch(e){}
   showStart();
 }
@@ -1438,6 +1494,7 @@ function mpMsg(m){
   if(m.t==='joined'){
     MP.code=m.code;MP.tok=m.tok;lsSet('bollen-tok-'+m.code,m.tok);
     try{history.replaceState(null,'','?room='+m.code);}catch(e){}
+    if(MP.picking){MP.picking=false;$('#overlay').innerHTML='';}
   }else if(m.t==='lobby'){
     if(G){G=null;$('#app').innerHTML='';}
     hide3d();MP.lobby=m;showLobby();
@@ -1446,6 +1503,15 @@ function mpMsg(m){
   }else if(m.t==='nudge'){
     snd.nudge();try{navigator.vibrate&&navigator.vibrate([120,80,120]);}catch(e){}
     toast(m.from+' port je: jij bent aan de beurt!',3500);
+  }else if(m.t==='pick'){
+    MP.code=m.code;MP.picking=true;showPick(m);
+  }else if(m.t==='chathist'){
+    MP.chat=m.msgs||[];MP.unread=0;drawChat();
+  }else if(m.t==='chat'){
+    MP.chat=(MP.chat||[]).concat(m.msg).slice(-60);
+    const open=$('#chat')&&$('#chat').style.display==='flex';
+    if(!open){MP.unread=(MP.unread||0)+1;toast((m.msg.sys?'':m.msg.from+': ')+m.msg.m,3000);badgeChat();}
+    drawChat();
   }else if(m.t==='nudged'){
     toast('Je port '+m.to+' aan');
   }else if(m.t==='err'){
@@ -1573,7 +1639,7 @@ function showLobby(){
       <p style="margin-top:8px;font-size:13px">${n} ${n===1?'speler':'spelers'}${bots?`, de computer vult aan met ${bots}`:''}.</p>
       <div class="row"><button class="btn" id="lbStart">Start spel</button></div>`
     :`<p style="margin:16px 0 4px">Wachten tot de host het spel start…</p>`}
-    <div class="row"><button class="btn alt" id="lbLeave">Verlaten</button></div>
+    <div class="row"><button class="btn alt" id="lbChat">Chat${MP&&MP.unread?`<span class="cbadge">${MP.unread}</span>`:''}</button><button class="btn alt" id="lbLeave">Verlaten</button></div>
   </div></div>`;
   const link=shareLink(m.code),txt=shareText(m.code);
   $('#invWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
@@ -1589,6 +1655,7 @@ function showLobby(){
   document.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>mpSend({t:'seats',total:+b.dataset.total}));
   const st=$('#lbStart');if(st)st.onclick=()=>{snd.unlock();if(music.style!=='uit')music.ensure();mpSend({t:'start'});};
   $('#lbLeave').onclick=mpLeave;
+  $('#lbChat').onclick=openChat;
 }
 
 
@@ -1597,7 +1664,7 @@ function showStart(){
   const np=SETUP.np,p=plan(np);
   $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
     <img class="logo" src="assets/logo.jpg" alt="Bollen">
-    ${window.BOLLEN_MP?`<div class="seg" style="margin:10px 0 4px"><button class="segbtn on" id="mSingle">Tegen de computer</button><button class="segbtn" id="mMulti">Met vrienden</button></div>`:''}
+    ${window.BOLLEN_MP?`<div class="seg" style="margin:10px 0 4px"><button class="segbtn on" id="mSingle" style="font-size:18px">Single player</button><button class="segbtn" id="mMulti" style="font-size:18px">Met vrienden</button></div>`:''}
     <p>Jij tegen de computer. 32 kaarten, van de zeven tot en met de aas.</p>
     <div class="cap" style="margin:14px 0 6px">Aantal spelers</div>
     <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===np?' on':''}" data-np="${k}">${k}</button>`).join('')}</div>

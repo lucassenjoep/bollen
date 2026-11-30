@@ -1,0 +1,23 @@
+import WebSocket from 'ws';
+const URL='ws://localhost:'+(process.env.PORT||8099)+'/ws';
+const mk=()=>{const c={ws:new WebSocket(URL),got:[]};c.send=o=>c.ws.send(JSON.stringify(o));c.ws.on('message',d=>{const m=JSON.parse(d);c.got.push(m);if(m.t==='joined'){c.code=m.code;c.tok=m.tok;}if(m.t==='state')c.st=m;if(m.t==='lobby')c.lb=m;});return c;};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const a=mk(),b=mk();await wait(300);
+a.send({t:'create',name:'Anna',av:2});await wait(300);
+b.send({t:'join',code:a.code,name:'Bram',av:0});await wait(300);
+a.send({t:'seats',total:5});await wait(100);
+a.send({t:'start'});await wait(1500);
+console.log('phase',a.st.phase,'np',a.st.np);
+const c=mk();await wait(300);
+c.send({t:'join',code:a.code,name:'Cor',av:4});await wait(300);
+const pick=c.got.find(m=>m.t==='pick');console.log('pick',JSON.stringify(pick));
+const seat=pick.seats[0];
+c.send({t:'join',code:a.code,name:'Cor',av:4,take:seat.i});await wait(600);
+console.log('joined',!!c.tok,'me',c.st&&c.st.me,'expected',seat.i,'name',c.st&&c.st.players[c.st.me].name,'human',c.st&&c.st.players[c.st.me].human,'handlen',c.st&&c.st.hand.length);
+console.log('hist',JSON.stringify(c.got.find(m=>m.t==='chathist')));
+c.send({t:'chat',m:'Hoi <b>allemaal</b>'});await wait(200);
+console.log('a got',JSON.stringify(a.got.filter(m=>m.t==='chat').map(m=>m.msg.from+':'+m.msg.m)));
+// vol? andere pick moet nu 1 stoel minder hebben
+const d=mk();await wait(300);d.send({t:'join',code:a.code,name:'Dirk'});await wait(300);
+console.log('seats left',d.got.find(m=>m.t==='pick').seats.length);
+process.exit(0);
