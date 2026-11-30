@@ -223,7 +223,7 @@ header{position:relative;z-index:3}
 <body>
 <div id="app"></div>
 <div id="overlay"></div>
-<script src="assets/t3.js?v=20261130b"></script>
+<script src="assets/t3.js?v=20261130c"></script>
 <script>
 /* ---------- geluid ---------- */
 const snd={
@@ -1106,7 +1106,7 @@ function render(){
   }
   if(intro&&!G.mp){
     const last=G.intro.k===G.intro.rounds.length-1;
-    btns=`<button class="bidbtn" style="padding:0 18px;font-size:15px" id="introNext">${last?'Start ronde 1':'Opnieuw trekken'}</button>`;
+    btns=`<button class="bidbtn" style="flex:none;max-width:none;min-width:150px;height:44px;padding:0 22px;font-size:16px;white-space:nowrap" id="introNext">${last?'Start ronde 1':'Opnieuw trekken'}</button>`;
   }
 
   let plates='',meplate=plateHTML(0);
@@ -1127,7 +1127,7 @@ function render(){
     <button class="btn-s" id="scoreBtn">Score</button>
   </header>
   ${T3?`<div class="tablewrap s3d n${G.np}" id="tw">${plates}<div class="plab3d" id="trumpLab"></div>${meplate}</div>`:`<div class="tablewrap"><div class="oval"><div class="felt"></div>${pileHTML()}${slots}${plates}</div>${meplate}</div>`}
-  <div class="status">${bi?`<div class="bidrow">${bi}</div>`:''}${mid}${nudgeHTML()}</div>
+  <div class="status">${mid}${nudgeHTML()}</div>
   ${G.mp?'<div class="clockrow"><div class="clock"><i></i></div><span class="clk"></span></div>':''}
   ${hint}
   ${btns?`<div class="bids">${btns}</div>`:''}
@@ -1202,7 +1202,7 @@ function fanHand(){
   if(!n)return;
   const W=el.clientWidth||360,gap=5;
   const perRow=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2;
-  const cw=Math.max(40,Math.min(74,Math.floor((W-8-gap*(perRow-1))/perRow)));
+  const cw=Math.max(40,Math.min(66,Math.floor((W-8-gap*(perRow-1))/perRow)));
   const ch=cw*1.45,ov=rows>1?ch*.14:0;
   el.style.height=Math.round(rows*ch-(rows-1)*ov+22)+'px';
   cs.forEach((c,i)=>{
