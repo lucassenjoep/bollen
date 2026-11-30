@@ -254,7 +254,8 @@ function auto(R){
     const f=forb(R);
     const e=E.estimate(p.hand,R.trump,R.n,R.players.length);
     const bh=Math.max(...R.totals)-R.totals[R.turn];
-    const b=p.human?Math.max(0,Math.min(R.n,Math.round(e+(Math.random()-.5)*.6))):persBid(p.name,e,R.n,f,bh);
+    let b=p.human?Math.max(0,Math.min(R.n,Math.round(e+(Math.random()-.5)*.6))):persBid(p.name,e,R.n,f,bh);
+    if(b===f)b=b+1<=R.n?b+1:b-1;
     doBid(R,R.turn,b);
   }else if(R.phase==='play'){
     const L=legalFor(R,p);
@@ -271,6 +272,7 @@ function auto(R){
 
 function doBid(R,i,v){
   const p=R.players[i];
+  {const f=forb(R);if(v===f){v=v+1<=R.n?v+1:v-1;}}   // vangnet: som mag niet gelijk zijn aan het aantal slagen (n>2)
   p.bid=v;R.bidIdx++;
   if(R.bidIdx>=R.players.length){R.phase='play';R.turn=(R.dealer+1)%R.players.length;}
   else R.turn=R.bidOrder[R.bidIdx];

@@ -61,6 +61,11 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .pl.me .dbtn{right:-10px;top:-12px}
 .nm{font-family:var(--display);font-weight:800;font-size:14px;line-height:1.1;overflow-wrap:anywhere}
 .pl.me.turn .nm{color:var(--accent)}
+.bdg{display:contents}
+.pl.p3 .bdg{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;white-space:nowrap;z-index:2}
+.pl.p3 .dbtn,.pl.p3 .ubtn{position:static;margin:0}
+.pl.p3 .dbtn{width:22px;height:22px;font-size:13px;box-shadow:0 0 0 2px var(--felt-dark),0 3px 6px #000a}
+.pl.p3 .ubtn{font-size:10px;padding:3px 7px;border-radius:10px}
 .dbtn{position:absolute;right:-13px;top:-13px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#2a2000;font-family:var(--display);font-weight:800;font-size:17px;box-shadow:0 0 0 2px var(--felt-dark),0 0 0 4px #e8c66a99,0 4px 8px #000a}
 .ubtn{position:absolute;left:-8px;top:-12px;background:var(--accent);color:#1d0d00;font-family:var(--display);font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 9px;border-radius:13px;box-shadow:0 3px 8px #000a}
 .score{font-family:var(--display);font-weight:800;font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
@@ -224,7 +229,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .hand .card.pre::after{content:'klaar';position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-size:10px;background:var(--accent);color:#2a1a10;padding:1px 6px;border-radius:8px;font-weight:700}
 .logo{display:block;width:100%;border-radius:12px;box-shadow:0 4px 14px #000a;margin-bottom:6px}
 
-.tablewrap.s3d{max-width:none;padding:0;min-height:300px;width:100%;margin-top:-44px}
+.tablewrap.s3d{max-width:none;padding:0;min-height:min(300px,38vh);width:100%;margin-top:-44px}
 .bidrow{margin-bottom:3px;line-height:1.2}
 header{position:relative;z-index:3}
 .s3d .pl.p3{width:auto;min-width:64px;max-width:96px;padding:5px 8px 6px;gap:2px;background:linear-gradient(145deg,#2b1a12dd,#180f0bdd)}
@@ -239,7 +244,7 @@ header{position:relative;z-index:3}
 <body>
 <div id="app"></div>
 <div id="overlay"></div>
-<script src="assets/t3.js?v=20261130l"></script>
+<script src="assets/t3.js?v=20261130o"></script>
 <script>
 /* ---------- geluid ---------- */
 const snd={
@@ -744,6 +749,7 @@ function capMove(c){
   G.rev.moves.push({hand:h.map(x=>({s:x.s,r:x.r})),trick:G.trick.map(t=>({p:t.p,c:t.c})),tricks:G.players.map(q=>q.tricks),bids:G.players.map(q=>q.bid),hist:G.rev.hist.slice(),chosen:{s:c.s,r:c.r},trump:G.trump,trumpCard:G.trumpCard,np:G.np,n:G.n});
 }
 function placeBid(p,v){
+  {const f=forbidden();if(v===f){v=v+1<=G.n?v+1:v-1;}}   // vangnet: de som mag nooit gelijk zijn aan het aantal slagen (n>2)
   if(G.mp&&p===0){capBid(v);mpSend({t:'bid',v});return;}
   if(p===0&&G.rev)capBid(v);
   G.players[p].bid=v;
@@ -1079,7 +1085,7 @@ const ang=i=>Math.PI/2+i*2*Math.PI/G.np;
 function badgesHTML(i){
   const d=G.dealer===i?'<span class="dbtn" title="Deler">D</span>':'';
   const u=leadSeat()===i?'<span class="ubtn" title="Komt uit">UIT</span>':'';
-  return d+u;
+  return `<span class="bdg">${d}${u}</span>`;
 }
 
 function wonHTML(i){
@@ -1165,7 +1171,7 @@ function render(){
   <header>
     <div class="brand">Bollen<small>${sub}</small></div>
     ${G.mp?`<button class="btn-s" id="chatBtn">Chat${MP&&MP.unread?`<span class="cbadge">${MP.unread}</span>`:''}</button>`:''}
-    <button class="btn-s" id="sndBtn">Geluid</button>
+    <button class="btn-s" id="sndBtn" aria-label="Instellingen" title="Instellingen">⚙︎</button>
     <button class="btn-s" id="scoreBtn">Score</button>
   </header>
   ${T3?`<div class="tablewrap s3d n${G.np}" id="tw">${plates}<div class="plab3d" id="trumpLab"></div>${meplate}</div>`:`<div class="tablewrap"><div class="oval"><div class="felt"></div>${pileHTML()}${slots}${plates}</div>${meplate}</div>`}
@@ -1245,7 +1251,7 @@ function fanHand(){
   if(!n)return;
   const W=el.clientWidth||360,gap=5;
   const perRow=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2;
-  const cw=Math.max(40,Math.min(72,Math.floor((W-8-gap*(perRow-1))/perRow)));
+  const cw=Math.max(38,Math.min(72,Math.floor((W-8-gap*(perRow-1))/perRow),Math.floor(innerHeight*.125)));
   const ch=cw*1.45,ov=rows>1?ch*.14:0;
   el.style.height=Math.round(rows*ch-(rows-1)*ov+22)+'px';
   cs.forEach((c,i)=>{
@@ -1376,10 +1382,10 @@ function soundPicker(){
 function bindSound(rerender){
   document.querySelectorAll('[data-mus]').forEach(b=>b.onclick=()=>{music.set(b.dataset.mus);rerender();});
 }
-function showSound(){
+function showSound(back){
   const ov=$('#overlay');
   const draw=()=>{
-    ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Geluid</h2>
+    ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Instellingen</h2>
       <div class="cap" style="margin:14px 0 6px">Effecten (kaarten, slagen)</div>
       <div class="seg"><button class="segbtn${snd.on?' on':''}" id="fxOn" style="font-size:15px">Aan</button><button class="segbtn${snd.on?'':' on'}" id="fxOff" style="font-size:15px">Uit</button></div>
       ${soundPicker()}
@@ -1387,7 +1393,7 @@ function showSound(){
     $('#fxOn').onclick=()=>{snd.on=true;snd.unlock();try{localStorage.setItem('bollen-geluid','1');}catch(e){}snd.card();draw();};
     $('#fxOff').onclick=()=>{snd.on=false;try{localStorage.setItem('bollen-geluid','0');}catch(e){}draw();};
     bindSound(draw);
-    $('#closeSnd').onclick=()=>{ov.innerHTML='';renderOverlay();};
+    $('#closeSnd').onclick=()=>{ov.innerHTML='';if(back)back();else renderOverlay();};
   };
   draw();
 }
@@ -1659,34 +1665,44 @@ function showLobby(){
 }
 
 
+function rulesHTML(np){
+  const p=plan(np);
+  return `<ul style="margin-top:8px">
+      <li>32 kaarten, van de zeven tot en met de aas. ${p.rounds.length} rondes: van 1 tot ${p.max} kaarten omhoog, dan een ronde van ${p.max} zonder troef, en weer terug naar 1.</li>
+      <li>Introductie: iedereen trekt een open kaart. De hoogste kaart deelt als eerste (bij gelijkspel trekken die spelers opnieuw).</li>
+      <li>Bied hoeveel slagen je haalt. De deler biedt als laatste en mag niet zo bieden dat alle biedingen samen precies het aantal slagen zijn (behalve bij 1 en 2 kaarten).</li>
+      <li>Kleur bekennen is verplicht. Kun je niet bekennen, dan mag je troeven of afgooien.</li>
+      <li>Raak: 1 punt per geboden slag, een bod van 0 levert 0 punten op. Mis: een bol, min 5. Heeft iedereen een bol, dan wordt de ronde opnieuw gespeeld.</li>
+    </ul>`;
+}
+function showRules(then){
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet"><h2>Zo werkt Bollen</h2>${rulesHTML(SETUP.np)}
+    <div class="row" style="margin-top:14px"><button class="btn" id="rulesOk">${then?'Begrepen, start':'Sluiten'}</button></div></div></div>`;
+  $('#rulesOk').onclick=()=>{try{localStorage.setItem('bollen-rules','1');}catch(e){}if(then)then();else showStart();};
+}
 function showStart(){
   hide3d();
-  const np=SETUP.np,p=plan(np);
-  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
+  const np=SETUP.np;
+  $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet" style="position:relative">
+    <button id="rulesBtn" aria-label="Spelregels" title="Spelregels" style="position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;border:1px solid #bc8d4d;background:#3b2518dc;color:#f2dbb0;font-family:var(--display);font-weight:800;font-size:18px;z-index:2">i</button>
     <img class="logo" src="assets/logo.jpg" alt="Bollen">
     ${window.BOLLEN_MP?`<div class="seg" style="margin:10px 0 4px"><button class="segbtn on" id="mSingle" style="font-size:18px">Single player</button><button class="segbtn" id="mMulti" style="font-size:18px">Met vrienden</button></div>`:''}
-    <p>Jij tegen de computer. 32 kaarten, van de zeven tot en met de aas.</p>
     <div class="cap" style="margin:14px 0 6px">Aantal spelers</div>
     <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===np?' on':''}" data-np="${k}">${k}</button>`).join('')}</div>
     <div class="cap" style="margin:14px 0 6px">Niveau van de computer</div>
     <div class="seg">${[['amateur','Amateur'],['gevorderd','Gevorderd'],['expert','Expert']].map(([k,t])=>`<button class="segbtn${k===SETUP.lvl?' on':''}" data-lvl="${k}" style="font-size:16px">${t}</button>`).join('')}</div>
     <div class="cap" style="margin:14px 0 6px">Kies je personage</div>
     <div class="avpick">${[0,1,2,3,4,5,6,7,8].map(i=>`<button class="avb${i===SETUP.av?' on':''}" data-av="${i}" style="background-image:url(assets/av${i}.jpg)" aria-label="Personage ${i+1}"></button>`).join('')}</div>
-    <p style="margin-top:8px;font-size:13px">Jij en ${np-1} computerspeler${np-1===1?'':'s'}, met namen uit Gaston, Robert, Remko, Rudolf, Jurre, Bas, Alex, Rick en Joep. Elk heeft een eigen speelstijl. ${p.rounds.length} rondes: van 1 tot ${p.max} kaarten omhoog, dan nog een ronde van ${p.max} zonder troef, en weer terug naar 1.</p>
-    <ul>
-      <li>Introductie: iedereen trekt een open kaart. De hoogste kaart deelt als eerste (bij gelijkspel trekken die spelers opnieuw).</li>
-      <li>Bied hoeveel slagen je haalt. De deler biedt als laatste en mag niet zo bieden dat alle biedingen samen precies het aantal slagen zijn (behalve bij 1 en 2 kaarten).</li>
-      <li>Kleur bekennen is verplicht. Kun je niet bekennen, dan mag je troeven of afgooien.</li>
-      <li>Raak: 1 punt per geboden slag, een bod van 0 levert 0 punten op. Mis: een bol, min 5. Heeft iedereen een bol, dan wordt de ronde opnieuw gespeeld.</li>
-    </ul>
-    ${soundPicker()}
-    <div class="row"><button class="btn" id="go">Start spel</button></div></div></div>`;
+    <div class="row"><button class="btn" id="go">Start spel</button></div>
+    <div class="row" style="margin-top:4px"><button class="btn alt" id="setBtn" style="font-size:14px">Instellingen</button></div></div></div>`;
   document.querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{SETUP.np=+b.dataset.np;showStart();});
   document.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>{SETUP.lvl=b.dataset.lvl;LEVEL=SETUP.lvl;try{localStorage.setItem('bollen-lvl',SETUP.lvl);}catch(e){}showStart();});
   document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{SETUP.av=+b.dataset.av;try{localStorage.setItem('bollen-av',SETUP.av);}catch(e){}showStart();});
-  bindSound(showStart);
   const mm=$('#mMulti');if(mm)mm.onclick=()=>showMulti();
-  $('#go').onclick=()=>{snd.unlock();if(music.style!=='uit')music.ensure();$('#overlay').innerHTML='';newGame(SETUP.np);};
+  $('#rulesBtn').onclick=()=>showRules(null);
+  $('#setBtn').onclick=()=>showSound(showStart);
+  const go=()=>{snd.unlock();if(music.style!=='uit')music.ensure();$('#overlay').innerHTML='';newGame(SETUP.np);};
+  $('#go').onclick=()=>{let seen=false;try{seen=!!localStorage.getItem('bollen-rules');}catch(e){}if(seen)go();else showRules(go);};
 }
 
 try{snd.on=localStorage.getItem('bollen-geluid')!=='0';const ms=localStorage.getItem('bollen-muziek');if(ms&&music.NAMES[ms])music.style=ms;else music.style='pop';}catch(e){}
