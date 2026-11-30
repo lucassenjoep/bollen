@@ -1,4 +1,4 @@
-app = "bollen-joep"
+app = "bollen"
 primary_region = "ams"
 
 [build]
