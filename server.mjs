@@ -411,7 +411,7 @@ function onMsg(ws,raw){
       if(c){p.to=0;doPlay(R,i,c);}
       break;}
     case 'next':
-      if(R.phase==='summary'){p.ready=true;broadcast(R);checkReady(R);}
+      if(R.phase==='summary'){p.ready=true;nextRound(R);} // één klik is genoeg
       break;
     case 'again':
       if(R.phase==='end'&&p.tok===R.hostTok)toLobby(R);
