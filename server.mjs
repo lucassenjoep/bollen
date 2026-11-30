@@ -424,7 +424,7 @@ const server=http.createServer((req,res)=>{
       res.setHeader('Cache-Control','no-cache');
       res.end(buf.toString().replace('<!--MP-->','<script>window.BOLLEN_MP=1</script>'));
     }else{
-      res.setHeader('Cache-Control','public, max-age=86400');
+      res.setHeader('Cache-Control',ext==='.js'?'no-cache':'public, max-age=86400');
       res.end(buf);
     }
   });
