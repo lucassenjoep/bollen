@@ -62,10 +62,9 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .nm{font-family:var(--display);font-weight:800;font-size:14px;line-height:1.1;overflow-wrap:anywhere}
 .pl.me.turn .nm{color:var(--accent)}
 .bdg{display:contents}
-.pl.p3 .bdg{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;white-space:nowrap;z-index:2}
-.pl.p3 .dbtn,.pl.p3 .ubtn{position:static;margin:0}
-.pl.p3 .dbtn{width:22px;height:22px;font-size:13px;box-shadow:0 0 0 2px var(--felt-dark),0 3px 6px #000a}
-.pl.p3 .ubtn{font-size:10px;padding:3px 7px;border-radius:10px}
+.pl.p3 .bdg{display:contents}
+.pl.p3 .dbtn{width:20px;height:20px;font-size:12px;right:-9px;top:-9px;box-shadow:0 0 0 2px var(--felt-dark),0 2px 5px #000a}
+.pl.p3 .ubtn{left:50%;transform:translateX(-50%);top:-16px;font-size:9px;padding:2px 7px;border-radius:9px;letter-spacing:.05em}
 .dbtn{position:absolute;right:-13px;top:-13px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#2a2000;font-family:var(--display);font-weight:800;font-size:17px;box-shadow:0 0 0 2px var(--felt-dark),0 0 0 4px #e8c66a99,0 4px 8px #000a}
 .ubtn{position:absolute;left:-8px;top:-12px;background:var(--accent);color:#1d0d00;font-family:var(--display);font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 9px;border-radius:13px;box-shadow:0 3px 8px #000a}
 .score{font-family:var(--display);font-weight:800;font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
@@ -238,13 +237,13 @@ header{position:relative;z-index:3}
 .s3d .pl.p3 .won{transform:scale(.85)}
 .plab3d{position:absolute;transform:translate(-50%,0);font-size:11px;color:#e8d4a8;background:#1a0f0acc;border:1px solid var(--line);border-radius:10px;padding:3px 9px;white-space:nowrap;z-index:2;text-align:center}
 .plab3d b{color:var(--text);font-family:var(--display)}.plab3d b.r{color:#ff8a78}
-.s3d.n5 .pl.p3,.s3d.n6 .pl.p3{min-width:50px;max-width:62px;padding:3px 3px 4px}.s3d.n5 .pl.p3 .nm,.s3d.n6 .pl.p3 .nm{font-size:10.5px}.s3d.n5 .pl.p3 .score,.s3d.n6 .pl.p3 .score{font-size:14px}.s3d.n5 .pl.p3 .won,.s3d.n6 .pl.p3 .won{display:none}
+.s3d .pl.p3{min-width:50px;max-width:62px;padding:3px 3px 4px}.s3d .pl.p3 .nm{font-size:10.5px}.s3d .pl.p3 .score{font-size:14px}.s3d .pl.p3 .won{display:none}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="overlay"></div>
-<script src="assets/t3.js?v=20261130o"></script>
+<script src="assets/t3.js?v=20261130q"></script>
 <script>
 /* ---------- geluid ---------- */
 const snd={
