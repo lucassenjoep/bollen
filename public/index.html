@@ -122,8 +122,8 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .me.turn .nm{color:var(--accent)}
 .hint{background:#e3b65f22;border:1px solid var(--accent);color:#ffe3ae;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:600;text-align:center;margin:2px 0;flex:none}
 .hint b{color:#fff}
-.bids{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px 0;flex:none}
-.bidbtn{min-width:42px;height:42px;border-radius:10px;background:var(--card);color:var(--ink);font-family:var(--display);font-weight:800;font-size:18px;box-shadow:0 2px 0 #0006}
+.bids{display:flex;flex-wrap:nowrap;gap:4px;justify-content:center;padding:4px 6px;flex:none}
+.bidbtn{flex:1 1 0;min-width:0;max-width:42px;height:38px;padding:0;border-radius:9px;background:var(--card);color:var(--ink);font-family:var(--display);font-weight:800;font-size:16px;box-shadow:0 2px 0 #0006}
 .bidbtn:hover:not(:disabled){background:#fff}
 .bidbtn:disabled{opacity:.3;cursor:not-allowed;text-decoration:line-through}
 .hand{position:relative;height:132px;--cw:54px;margin-top:auto;flex:none;width:100%}
@@ -1075,7 +1075,7 @@ function render(){
 
   let mid='';
   if(intro)mid=introMsg();
-  else if(G.phase==='bid')mid=G.turn===0?'<b>Jouw bod</b>':`${G.players[G.turn].name} biedt…`;
+  else if(G.phase==='bid')mid=G.turn===0?'':`${G.players[G.turn].name} biedt…`;
   else if(G.phase==='play')mid=G.trick.length===0&&G.turn===0?'<b>Jij komt uit</b>':G.turn===0?'<b>Jouw beurt</b>':`${G.players[G.turn].name} speelt…`;
   else if(G.phase==='resolve')mid=`Slag voor <b>${G.players[G.winner].name==='Jij'?'jou':G.players[G.winner].name}</b>`;
 
@@ -1197,12 +1197,24 @@ function sync3d(){
 function fanHand(){
   const el=$('#hand');
   if(!el)return;
-  const n=el.children.length;
-  const step=n<=1?0:Math.min(7,36/(n-1));
-  const mid=(n-1)/2;
-  [...el.children].forEach((c,i)=>{
-    c.style.setProperty('--r',((i-mid)*step).toFixed(1)+'deg');
-    c.style.zIndex=i;
+  const cs=[...el.children],n=cs.length;
+  if(!n)return;
+  const W=el.clientWidth||360,gap=5;
+  const perRow=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2;
+  const cw=Math.max(40,Math.min(74,Math.floor((W-8-gap*(perRow-1))/perRow)));
+  const ch=cw*1.45,ov=rows>1?ch*.14:0;
+  el.style.height=Math.round(rows*ch-(rows-1)*ov+22)+'px';
+  cs.forEach((c,i)=>{
+    const r=Math.floor(i/perRow),k=i-r*perRow;
+    const inRow=r===0?perRow:n-perRow;
+    const x0=(W-(inRow*cw+(inRow-1)*gap))/2;
+    c.style.setProperty('--cw',cw+'px');
+    c.style.setProperty('--r','0deg');
+    c.style.transformOrigin='50% 50%';
+    c.style.marginLeft='0';
+    c.style.left=(x0+k*(cw+gap)).toFixed(1)+'px';
+    c.style.top=(18+r*(ch-ov)).toFixed(1)+'px';
+    c.style.zIndex=r*10+k;
   });
 }
 
@@ -1232,10 +1244,10 @@ function renderOverlay(){
       body=`<h2>${order[0].name==='Jij'?'Je wint!':order[0].name+' wint'}</h2><p>Eindstand na ${G.rounds.length} rondes.</p>
       <div class="rank">${order.map((o,i)=>`<div><span>${i+1}. ${o.name} <small style="font-weight:600;opacity:.7">${o.b} bol${o.b===1?'':'len'}</small></span><span>${o.t}</span></div>`).join('')}</div>
       ${tableHTML(G.log.slice(-3))}
-      <div class="row">${G.mp?(G.host?'<button class="btn" id="again">Nog een spel</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button><button class="btn alt" id="nk">Nakaarten</button>${G.mp?'<button class="btn alt" id="leave">Verlaten</button>':''}</div>`;
+      <div class="row">${G.mp?(G.host?'<button class="btn" id="again">Nog een spel</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button>${G.mp?'<button class="btn alt" id="leave">Verlaten</button>':''}</div>`;
     }else{
       body=`<h2>Ronde ${G.ri+1} klaar</h2>${tableHTML(G.log.slice(-3))}
-      <div class="row">${nextBtn('Volgende ronde')}<button class="btn alt" id="nk">Nakaarten</button></div>`;
+      <div class="row">${nextBtn('Volgende ronde')}</div>`;
     }
     ov.innerHTML=`<div class="ov"><div class="sheet">${body}</div></div>`;
     const nx=$('#next');if(nx)nx.onclick=()=>{if(G.mp){mpSend({t:'next'});G.ready[0]=true;ov.innerHTML='';renderOverlay();return;}ov.innerHTML='';startRound(G.replay);};
