@@ -14,20 +14,32 @@ const TURN_MS=+process.env.TURN_MS||30000;
 const TEST=!!process.env.BOLLEN_FAST;          // snelle timers voor tests
 const D=ms=>TEST?Math.max(5,Math.round(ms/50)):ms;
 
-const POOL=['Gaston','Robert','Remko','Rudolf','Jurre','Bas','Alex','Rick'];
-const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6,Remko:8};
-/* ---------- persoonlijkheden van de computerspelers ---------- */
-const PERS={
-  Robert:{bias:0,noise:.6,err:0,pace:1},
-  Remko:{bias:0,noise:.6,err:0,pace:1},
-  Alex:{bias:0,noise:.6,err:0,pace:1},
-  Gaston:{bias:0,noise:.6,err:0,pace:1},
-  Jurre:{bias:0,noise:.6,err:0,pace:1},
-  Rudolf:{bias:0,noise:.6,err:0,pace:1},
-  Bas:{bias:0,noise:.6,err:0,pace:1},
-  Rick:{bias:0,noise:.6,err:0,pace:1}
+const POOL=['Gaston','Robert','Remko','Rudolf','Jurre','Bas','Alex','Rick','Joep'];
+const AVPREF={Gaston:0,Robert:1,Rudolf:2,Jurre:3,Bas:4,Alex:5,Rick:6,Joep:7,Remko:8};
+/* ---------- niveau en speelstijlen van de computerspelers ---------- */
+let LEVEL='gevorderd';
+const LEVELS={
+  amateur:{nm:2.2,em:1,ea:.14,bias:-.1},   // wisselvallig: ruime schattingsfout en af en toe een slechte kaart
+  gevorderd:{nm:1,em:1,ea:0,bias:0},
+  expert:{nm:.45,em:0,ea:0,bias:0}         // nauwkeurige biedingen, geen foute kaarten
 };
-function persOf(n){return PERS[n]||{bias:0,noise:.6,err:.03,pace:1};}
+// loose = kans op een willekeurig bod, wild = kans op een willekeurige kaart, zero = bied 0 onder deze schatting,
+// tilt = speelt slechter naarmate hij achter staat, spoil = probeert anderen te dwarsbomen
+const PERS={
+  Robert:{bias:0,noise:.3,err:0,pace:1},
+  Remko:{bias:-.1,noise:.4,err:.01,zero:.85,pace:1},
+  Alex:{bias:0,noise:1.2,err:.05,loose:.35,wild:.25,pace:.8},
+  Bas:{bias:.6,noise:1,err:.05,loose:.1,pace:1},
+  Gaston:{bias:0,noise:.6,err:.03,tilt:1,pace:1},
+  Jurre:{bias:0,noise:.8,err:.07,pace:1.15},
+  Joep:{bias:-.15,noise:1.1,err:.09,zero:.8,pace:1},
+  Rick:{bias:.2,noise:.45,err:.01,spoil:1,pace:1},
+  Rudolf:{bias:0,noise:.6,err:.03,pace:1}
+};
+function persOf(n){
+  const P=PERS[n]||{bias:0,noise:.6,err:.03,pace:1},L=LEVELS[LEVEL]||LEVELS.gevorderd;
+  return Object.assign({},P,{noise:P.noise*L.nm,err:Math.max(0,P.err*L.em+L.ea),bias:P.bias+L.bias});
+}
 function persBid(name,e0,n,f,behind){
   const P=persOf(name);
   let nz=P.noise;if(P.tilt)nz*=1+Math.min(1.5,Math.max(0,behind)/25);
@@ -35,13 +47,30 @@ function persBid(name,e0,n,f,behind){
   let b;
   if(P.loose&&Math.random()<P.loose)b=Math.floor(Math.random()*(Math.min(n,Math.ceil(n*.7))+1));
   else if(P.zero&&x<P.zero)b=0;
-  else{b=Math.round(x);if(P.minBid&&b===0&&x>=P.minBid)b=1;}
+  else b=Math.round(x);
   b=Math.max(0,Math.min(n,b));
   if(b===f){b=x>=f?f+1:f-1;if(b>n)b=f-1;if(b<0)b=f+1;}
   return b;
 }
 function persErr(name,behind){const P=persOf(name);return P.err+(P.tilt?Math.min(.4,Math.max(0,behind)/35):0);}
-function persMove(name,behind,L,choice){
+// Rick: kan hij zijn eigen bod niet meer halen, dan ontregelt hij de rest:
+// hij pakt slagen af van spelers die ze nog nodig hebben en laat spelers die al raak zijn een slag te veel pakken.
+function spoilMove(L,ctx){
+  const me=ctx.players[ctx.me],need=me.bid-me.tricks;
+  if(!(need<0||need>ctx.left))return null;
+  const srt=a=>[...a].sort((x,y)=>ctx.pw(x)-ctx.pw(y));
+  if(!ctx.trick.length){const s=srt(L);return s[s.length-1];}
+  const led=ctx.trick[0].c.s;let cur=-1,w=-1;
+  for(const t of ctx.trick){const v=ctx.val(t.c,led);if(v>cur){cur=v;w=t.p;}}
+  const vic=ctx.players[w],needs=vic.tricks<vic.bid;
+  const win=srt(L.filter(c=>ctx.val(c,led)>cur)),low=srt(L);
+  if(needs&&win.length)return win[0];
+  return low[0];
+}
+function persMove(name,behind,L,choice,ctx){
+  const P=persOf(name);
+  if(P.spoil&&ctx){const r=spoilMove(L,ctx);if(r)return r;}
+  if(L.length>1&&P.wild&&Math.random()<P.wild)return L[Math.floor(Math.random()*L.length)];
   if(L.length>1&&Math.random()<persErr(name,behind)){
     const o=L.filter(c=>!(c.s===choice.s&&c.r===choice.r));
     if(o.length)return o[Math.floor(Math.random()*o.length)];
@@ -230,7 +259,12 @@ function auto(R){
   }else if(R.phase==='play'){
     const L=legalFor(R,p);
     let ch=E.choose(L,R.trick,p.bid-p.tricks,R.trump);
-    if(!p.human)ch=persMove(p.name,Math.max(...R.totals)-R.totals[R.turn],L,ch);
+    if(!p.human){
+      const led=R.trick.length?R.trick[0].c.s:null;
+      const pw=c=>c.s===R.trump?100+c.r:(c.s===led?c.r:c.r-50);
+      const ctx={me:R.turn,trick:R.trick,left:p.hand.length,players:R.players.map(q=>({bid:q.bid,tricks:q.tricks})),pw,val:(c,l)=>E.val(c,l,R.trump)};
+      ch=persMove(p.name,Math.max(...R.totals)-R.totals[R.turn],L,ch,ctx);
+    }
     doPlay(R,R.turn,ch);
   }
 }
