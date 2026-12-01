@@ -364,8 +364,11 @@ function onMsg(ws,raw){
     if(!p){
       if(R.phase!=='lobby'){
         // later instappen: neem de plek van een computerspeler over (met kaarten, bod en punten)
-        const bots=R.players.map((q,i)=>({q,i})).filter(x=>!x.q.human);
-        if(!bots.length){send(ws,{t:'err',code:'started',msg:'Dit spel is al begonnen en er is geen computerspeler om over te nemen.'});return;}
+        const allBots=R.players.map((q,i)=>({q,i})).filter(x=>!x.q.human);
+        if(!allBots.length){send(ws,{t:'err',code:'started',msg:'Dit spel is al begonnen en er is geen computerspeler om over te nemen.'});return;}
+        // alleen de computerspeler die laatst staat mag worden overgenomen (bij gelijke stand: die spelers)
+        const lowest=Math.min(...allBots.map(x=>R.totals[x.i]||0));
+        const bots=allBots.filter(x=>(R.totals[x.i]||0)===lowest);
         const pick=bots.find(x=>x.i===m.take);
         if(!pick){
           send(ws,{t:'pick',code:R.code,seats:bots.map(x=>({i:x.i,name:x.q.name,av:x.q.av,pts:R.totals[x.i]}))});
@@ -522,6 +525,23 @@ async function api(req,res,u){
     if(u==='/api/me'&&req.method==='GET')return me?jsonOut(res,200,{user:me,stats:ACC.myStats(me.id)}):jsonOut(res,401,{err:'Niet ingelogd.'});
     if(u==='/api/me'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return jsonOut(res,200,{user:ACC.updateProfile(me.id,b)});}
     if(u==='/api/logout'&&req.method==='POST'){ACC.logout(bearer(req));return jsonOut(res,200,{ok:true});}
+    if(u==='/api/games'&&req.method==='GET'){
+      if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});
+      const list=[];
+      for(const [code,R] of rooms){
+        const hs=R.players.filter(q=>q.human);
+        if(!hs.some(q=>q.uid))continue; // alleen spellen met minstens één ingelogde speler
+        const lobby=R.phase==='lobby',end=R.phase==='end';
+        if(end)continue;
+        const bots=R.players.filter(q=>!q.human).length;
+        const mine=hs.some(q=>q.uid===me.id);
+        list.push({code,lobby,round:lobby?0:R.ri+1,rounds:R.rounds?R.rounds.length:0,total:R.players.length,
+          players:hs.map(q=>({name:q.name,acc:!!q.uid,on:online(q)})),mine,
+          open:mine||(lobby?hs.length<6:bots>0)});
+      }
+      list.sort((a,b)=>(b.mine-a.mine)||a.code.localeCompare(b.code));
+      return jsonOut(res,200,{games:list});
+    }
     if(u==='/api/push/key'&&req.method==='GET')return jsonOut(res,200,{key:ACC.pushKey()});
     if(u==='/api/push/sub'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return ACC.pushSave(me.id,b.sub)?jsonOut(res,200,{ok:true}):jsonOut(res,400,{err:'Ongeldige aanmelding.'});}
     if(u==='/api/push/sub'&&req.method==='DELETE'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);ACC.pushRemove(me.id,b.endpoint);return jsonOut(res,200,{ok:true});}

@@ -1469,7 +1469,7 @@ function showPick(m){
   const hi=seats[0].pts,lo=seats[seats.length-1].pts;
   $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
     <h2>Room ${esc(m.code)}</h2>
-    <p style="margin:6px 0 10px">Dit spel is al bezig. Je kunt instappen door de plek van een computerspeler over te nemen. Je krijgt zijn kaarten, bod en punten.</p>
+    <p style="margin:6px 0 10px">Dit spel is al bezig. Je stapt in door de plek over te nemen van de computerspeler die laatst staat. Je krijgt zijn kaarten, bod en punten.</p>
     ${seats.map(x=>`<button class="btn alt pickseat" data-i="${x.i}" style="display:flex;align-items:center;gap:10px;width:100%;margin:6px 0;text-align:left"><span class="mav" style="background-image:url(assets/av${x.av}.jpg);flex:none"></span><span style="flex:1"><b>${esc(x.name)}</b><br><small>${x.pts} punten${hi!==lo&&x.pts===hi?' · koploper':hi!==lo&&x.pts===lo?' · staat achter':''}</small></span></button>`).join('')}
     <div class="row"><button class="btn alt" id="pkLeave">Annuleren</button></div>
   </div></div>`;
@@ -1699,6 +1699,15 @@ function showRules(then){
 /* ---------- account, ranglijst, PWA ---------- */
 const ACC={sess:lsGet('bollen-sess')||'',user:null,cfg:null};
 const accApi=async(p,o)=>{o=o||{};o.headers=Object.assign({'Content-Type':'application/json'},o.headers||{});if(ACC.sess)o.headers.Authorization='Bearer '+ACC.sess;const r=await fetch(p,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.err||'Fout'),{status:r.status});return j;};
+async function loadGames(){
+  const box=$('#gamesBox');if(!box||!ACC.user)return;
+  try{
+    const j=await accApi('/api/games');const b=$('#gamesBox');if(!b)return;
+    if(!j.games.length){b.innerHTML='';return;}
+    b.innerHTML=`<div class="cap" style="margin:12px 0 6px">Lopende spellen</div>`+j.games.map(g=>`<div class="lobbyp" style="gap:8px"><div style="flex:1;font-size:13px;line-height:1.3"><b>${g.code}</b> · ${g.lobby?'wacht op start':`ronde ${g.round}/${g.rounds}`}<br><span style="opacity:.8">${g.players.map(p=>esc(p.name)).join(', ')}</span></div>${g.open?`<button class="btn ${g.mine?'':'alt'}" data-room="${g.code}" style="flex:none;min-width:84px;font-size:14px;padding:8px 10px">${g.mine?'Terug':'Doe mee'}</button>`:'<small>vol</small>'}</div>`).join('');
+    b.querySelectorAll('[data-room]').forEach(x=>x.onclick=()=>{snd.unlock();mpGo(x.dataset.room);});
+  }catch(e){}
+}
 async function accInit(){
   if(!window.BOLLEN_MP)return;
   try{ACC.cfg=await accApi('/api/config');}catch(e){ACC.cfg={};}
@@ -1707,6 +1716,7 @@ async function accInit(){
     catch(e){if(e.status===401){ACC.sess='';lsDel('bollen-sess');}}
   }
   if($('#overlay .sheet #setBtn'))showStart();
+  loadGames();
 }
 function accHash(){
   const h=location.hash||'';
@@ -1825,6 +1835,7 @@ function showStart(){
     <button id="rulesBtn" aria-label="Spelregels" title="Spelregels" style="position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;border:1px solid #bc8d4d;background:#3b2518dc;color:#f2dbb0;font-family:var(--display);font-weight:800;font-size:18px;z-index:2">i</button>
     <img class="logo" src="assets/logo.jpg" alt="Bollen">
     ${window.BOLLEN_MP?`<div class="seg" style="margin:10px 0 4px"><button class="segbtn on" id="mSingle" style="font-size:18px">Single player</button><button class="segbtn" id="mMulti" style="font-size:18px">Met vrienden</button></div>`:''}
+    <div id="gamesBox"></div>
     <div class="cap" style="margin:14px 0 6px">Aantal spelers</div>
     <div class="seg">${[3,4,5,6].map(k=>`<button class="segbtn${k===np?' on':''}" data-np="${k}">${k}</button>`).join('')}</div>
     <div class="cap" style="margin:14px 0 6px">Niveau van de computer</div>
@@ -1838,6 +1849,7 @@ function showStart(){
   document.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>{SETUP.lvl=b.dataset.lvl;LEVEL=SETUP.lvl;try{localStorage.setItem('bollen-lvl',SETUP.lvl);}catch(e){}showStart();});
   document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{SETUP.av=+b.dataset.av;try{localStorage.setItem('bollen-av',SETUP.av);}catch(e){}showStart();});
   const mm=$('#mMulti');if(mm)mm.onclick=()=>showMulti();
+  loadGames();
   $('#rulesBtn').onclick=()=>showRules(null);
   $('#setBtn').onclick=()=>showSound(showStart);
   const ab=$('#accBtn');if(ab){ab.onclick=()=>showAccount(showStart);$('#boardBtn').onclick=()=>showBoard(showStart);}
