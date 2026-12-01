@@ -526,7 +526,6 @@ async function api(req,res,u){
     if(u==='/api/me'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return jsonOut(res,200,{user:ACC.updateProfile(me.id,b)});}
     if(u==='/api/logout'&&req.method==='POST'){ACC.logout(bearer(req));return jsonOut(res,200,{ok:true});}
     if(u==='/api/games'&&req.method==='GET'){
-      if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});
       const list=[];
       for(const [code,R] of rooms){
         const hs=R.players.filter(q=>q.human);
@@ -534,13 +533,13 @@ async function api(req,res,u){
         const lobby=R.phase==='lobby',end=R.phase==='end';
         if(end)continue;
         const bots=R.players.filter(q=>!q.human).length;
-        const mine=hs.some(q=>q.uid===me.id);
+        const mine=!!me&&hs.some(q=>q.uid===me.id);
         list.push({code,lobby,round:lobby?0:R.ri+1,rounds:R.rounds?R.rounds.length:0,total:R.players.length,
           players:hs.map(q=>({name:q.name,acc:!!q.uid,on:online(q)})),mine,
           open:mine||(lobby?hs.length<6:bots>0)});
       }
       list.sort((a,b)=>(b.mine-a.mine)||a.code.localeCompare(b.code));
-      return jsonOut(res,200,{games:list});
+      return jsonOut(res,200,me?{count:list.length,games:list}:{count:list.length,games:null});
     }
     if(u==='/api/push/key'&&req.method==='GET')return jsonOut(res,200,{key:ACC.pushKey()});
     if(u==='/api/push/sub'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return ACC.pushSave(me.id,b.sub)?jsonOut(res,200,{ok:true}):jsonOut(res,400,{err:'Ongeldige aanmelding.'});}

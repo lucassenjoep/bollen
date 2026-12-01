@@ -1700,14 +1700,17 @@ function showRules(then){
 const ACC={sess:lsGet('bollen-sess')||'',user:null,cfg:null};
 const accApi=async(p,o)=>{o=o||{};o.headers=Object.assign({'Content-Type':'application/json'},o.headers||{});if(ACC.sess)o.headers.Authorization='Bearer '+ACC.sess;const r=await fetch(p,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.err||'Fout'),{status:r.status});return j;};
 async function loadGames(){
-  const box=$('#gamesBox');if(!box||!ACC.user)return;
+  const box=$('#gamesBox');if(!box||!window.BOLLEN_MP)return;
   try{
     const j=await accApi('/api/games');const b=$('#gamesBox');if(!b)return;
+    if(!ACC.user||!j.games){b.innerHTML=j.count?`<div class="lobbyp" style="font-size:13px;margin-top:10px"><span class="onl inl" style="margin:0 8px 0 0"><i></i>live</span><span>${j.count} ${j.count===1?'spel loopt':'spellen lopen'} nu. Log in om mee te doen.</span></div>`:'';return;}
     if(!j.games.length){b.innerHTML='';return;}
-    b.innerHTML=`<div class="cap" style="margin:12px 0 6px">Lopende spellen</div>`+j.games.map(g=>`<div class="lobbyp" style="gap:8px"><div style="flex:1;font-size:13px;line-height:1.3"><b>${g.code}</b> · ${g.lobby?'wacht op start':`ronde ${g.round}/${g.rounds}`}<br><span style="opacity:.8">${g.players.map(p=>esc(p.name)).join(', ')}</span></div>${g.open?`<button class="btn ${g.mine?'':'alt'}" data-room="${g.code}" style="flex:none;min-width:84px;font-size:14px;padding:8px 10px">${g.mine?'Terug':'Doe mee'}</button>`:'<small>vol</small>'}</div>`).join('');
+    b.innerHTML=`<div class="cap" style="margin:12px 0 6px;display:flex;align-items:center;gap:8px"><span class="onl inl" style="margin:0"><i></i>live</span>Lopende spellen</div>`+j.games.map(g=>`<div class="lobbyp" style="gap:8px"><div style="flex:1;font-size:13px;line-height:1.3"><b>${g.code}</b> · ${g.lobby?'wacht op start':`ronde ${g.round}/${g.rounds}`}<br><span style="opacity:.8">${g.players.map(p=>esc(p.name)).join(', ')}</span></div>${g.open?`<button class="btn ${g.mine?'':'alt'}" data-room="${g.code}" style="flex:none;min-width:84px;font-size:14px;padding:8px 10px">${g.mine?'Terug':'Doe mee'}</button>`:'<small>vol</small>'}</div>`).join('');
     b.querySelectorAll('[data-room]').forEach(x=>x.onclick=()=>{snd.unlock();mpGo(x.dataset.room);});
   }catch(e){}
 }
+setInterval(()=>{if(!document.hidden&&$('#gamesBox'))loadGames();},8000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadGames();});
 async function accInit(){
   if(!window.BOLLEN_MP)return;
   try{ACC.cfg=await accApi('/api/config');}catch(e){ACC.cfg={};}
