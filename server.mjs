@@ -136,11 +136,11 @@ function snapshot(R,p){
   if(R.phase==='lobby'){
     const hs=humans(R);
     return{t:'lobby',code:R.code,me:hs.indexOf(p),host:p.tok===R.hostTok,total:R.total,minTotal:Math.max(3,hs.length),
-      players:hs.map(q=>({name:q.name,av:q.av,on:online(q),host:q.tok===R.hostTok}))};
+      players:hs.map(q=>({name:q.name,av:q.av,on:online(q),host:q.tok===R.hostTok,acc:!!q.uid}))};
   }
   const np=R.players.length;
   return{t:'state',code:R.code,rid:R.rid,phase:R.phase,np,me,host:p.tok===R.hostTok,
-    players:R.players.map((q,i)=>({name:q.name,av:q.av,human:q.human,on:q.human?(online(q)&&!q.away):true,bid:q.bid,tricks:q.tricks,cnt:q.hand.length})),
+    players:R.players.map((q,i)=>({name:q.name,av:q.av,human:q.human,acc:!!(q.human&&q.uid),on:q.human?(online(q)&&!q.away):true,bid:q.bid,tricks:q.tricks,cnt:q.hand.length})),
     hand:p.hand,rounds:R.rounds,max:R.max,mid:R.mid,ri:R.ri,n:R.n,dealer:R.dealer,dealer0:R.dealer0,
     turn:R.turn,trick:R.trick,winner:R.winner,trump:R.trump,trumpCard:R.trumpCard,bidOrder:R.bidOrder,bidIdx:R.bidIdx,
     totals:R.totals,log:R.log,lastRows:R.lastRows,replay:R.replay,lastWon:R.lastWon,intro:R.intro,hist:R.hist,

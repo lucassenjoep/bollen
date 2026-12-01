@@ -223,6 +223,10 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .lobbyp{display:flex;align-items:center;gap:10px;padding:5px 0}
 .lobbyp small{font-size:11px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.1);opacity:.85}
 .lobbyp.offl{opacity:.5}
+.onl{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#14181c;color:#fff;font:700 9px/1 var(--body);padding:3px 7px 3px 5px;border-radius:10px;box-shadow:0 1px 4px #000a;z-index:3;white-space:nowrap;pointer-events:none}
+.onl i{width:6px;height:6px;border-radius:50%;background:#18e063;box-shadow:0 0 5px 1px #18e06399;animation:onl 2s infinite}
+@keyframes onl{50%{opacity:.5}}
+.onl.inl{position:static;transform:none;font-size:11px;margin-left:6px;padding:4px 8px 4px 6px}
 .mav{width:38px;height:38px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--accent);flex:none}
 .clockrow{display:flex;align-items:center;justify-content:center;gap:8px;height:16px;margin:0 0 2px}
 .clock{width:min(220px,60vw);height:6px;background:#0007;border-radius:3px;overflow:hidden}
@@ -1092,7 +1096,8 @@ const ang=i=>Math.PI/2+i*2*Math.PI/G.np;
 function badgesHTML(i){
   const d=G.dealer===i?'<span class="dbtn" title="Deler">D</span>':'';
   const u=leadSeat()===i?'<span class="ubtn" title="Komt uit">UIT</span>':'';
-  return `<span class="bdg">${d}${u}</span>`;
+  const o=G.players[i]&&G.players[i].acc?'<span class="onl" title="Ingelogd"><i></i>online</span>':'';
+  return `<span class="bdg">${d}${u}${o}</span>`;
 }
 
 function wonHTML(i){
@@ -1542,7 +1547,7 @@ function applyState(s){
   const prev=G&&G.mp?G:null;
   const idx=[...Array(np).keys()];
   const players=idx.map(i=>{const sp=s.players[U(i)];
-    return{name:i===0?'Jij':sp.name,av:sp.av,human:sp.human,off:!sp.on&&i!==0,hand:i===0?s.hand.map(c=>({s:c.s,r:c.r})):Array(sp.cnt).fill(null),bid:sp.bid,tricks:sp.tricks};});
+    return{name:i===0?'Jij':sp.name,av:sp.av,human:sp.human,acc:!!sp.acc,off:!sp.on&&i!==0,hand:i===0?s.hand.map(c=>({s:c.s,r:c.r})):Array(sp.cnt).fill(null),bid:sp.bid,tricks:sp.tricks};});
   const rows=rs=>rs?idx.map(i=>rs[U(i)]):null;
   const intro=s.intro?{rounds:s.intro.rounds.map(d=>{const o={};for(const k in d)o[R(+k)]=d[k];return o;}),ties:s.intro.ties.map(a=>a.map(R)),k:s.intro.k}:null;
   const same=prev&&prev.rid===s.rid;
@@ -1645,7 +1650,7 @@ function showLobby(){
     <div class="row" style="margin-top:0"><button class="btn" id="invWa">WhatsApp</button>${share?'<button class="btn alt" id="invShare">Delen…</button>':''}<button class="btn alt" id="invCopy">Kopieer link</button></div>
     ${ACC.user?'<div class="row" style="margin-top:6px"><button class="btn alt" id="invPush">Nodig spelers uit met een melding</button></div>':''}
     <div class="cap" style="margin:16px 0 4px">Aan tafel (${n})</div>
-    ${m.players.map((p,i)=>`<div class="lobbyp${p.on?'':' offl'}"><div class="mav" style="background-image:url(assets/av${p.av}.jpg)"></div><span>${esc(p.name)}${i===m.me?' (jij)':''}</span>${p.host?'<small>host</small>':''}${p.on?'':'<small>offline</small>'}</div>`).join('')}
+    ${m.players.map((p,i)=>`<div class="lobbyp${p.on?'':' offl'}"><div class="mav" style="background-image:url(assets/av${p.av}.jpg)"></div><span>${esc(p.name)}${i===m.me?' (jij)':''}</span>${p.acc?'<span class="onl inl"><i></i>online</span>':''}${p.host?'<small>host</small>':''}${p.on?'':'<small>offline</small>'}</div>`).join('')}
     <div class="cap" style="margin:14px 0 4px">Jouw naam en personage</div>
     <input class="inp" id="lbName" maxlength="14" value="${esc(MPS.name)}" autocomplete="off">
     ${avPicker()}
