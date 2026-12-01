@@ -1,0 +1,154 @@
+// Accounts (inloggen met e-maillink, zonder wachtwoord) en ranglijst.
+// Opslag: SQLite in /data (Fly volume). Zonder volume wordt ./data gebruikt en gaat alles bij een nieuwe deploy weg.
+import {DatabaseSync} from 'node:sqlite';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DIR=process.env.DATA_DIR||(fs.existsSync('/data')?'/data':path.resolve('./data'));
+fs.mkdirSync(DIR,{recursive:true});
+export const PERSISTENT=DIR==='/data'||!!process.env.DATA_DIR;
+const db=new DatabaseSync(path.join(DIR,'bollen.db'));
+db.exec(`
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,av INTEGER DEFAULT 7,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS logins(hash TEXT PRIMARY KEY,email TEXT NOT NULL,exp INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid INTEGER NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY,code TEXT,ended INTEGER NOT NULL,np INTEGER NOT NULL,humans INTEGER NOT NULL,rounds INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS results(game_id INTEGER NOT NULL,uid INTEGER,name TEXT NOT NULL,seat INTEGER NOT NULL,total INTEGER NOT NULL,bols INTEGER NOT NULL,rank INTEGER NOT NULL,human INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS results_uid ON results(uid);
+CREATE INDEX IF NOT EXISTS results_game ON results(game_id);
+`);
+
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+const rnd=()=>crypto.randomBytes(32).toString('base64url');
+const APP_URL=(process.env.APP_URL||'https://bollen.fly.dev').replace(/\/$/,'');
+const DEV=process.env.DEV_LOGIN==='1';
+
+/* ---------- mail ---------- */
+async function sendMail(to,link){
+  const key=process.env.RESEND_API_KEY,from=process.env.MAIL_FROM;
+  if(!key||!from){
+    console.log('[login] geen RESEND_API_KEY/MAIL_FROM ingesteld; link voor',to,':',link);
+    return false;
+  }
+  const html=`<div style="font-family:Georgia,serif;font-size:16px;color:#2a1a10"><h2 style="margin:0 0 10px">Inloggen bij Bollen</h2><p>Klik op de knop om in te loggen. De link werkt 15 minuten en maar één keer.</p><p><a href="${link}" style="display:inline-block;background:#e3b65f;color:#2a1a10;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Inloggen</a></p><p style="font-size:13px;color:#7a6650">Werkt de knop niet? Plak dit in je browser:<br>${link}</p><p style="font-size:13px;color:#7a6650">Heb je dit niet aangevraagd? Dan kun je deze mail negeren.</p></div>`;
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({from,to:[to],subject:'Je inloglink voor Bollen',html,text:'Inloggen bij Bollen: '+link+' (15 minuten geldig)'})});
+  if(!r.ok){console.log('[login] Resend fout',r.status,await r.text().catch(()=>''));return false;}
+  return true;
+}
+
+/* ---------- inloggen ---------- */
+const hits=new Map(); // eenvoudige rate limit in geheugen
+function limited(key,max,ms){
+  const now=Date.now(),a=(hits.get(key)||[]).filter(t=>now-t<ms);
+  if(a.length>=max){hits.set(key,a);return true;}
+  a.push(now);hits.set(key,a);return false;
+}
+setInterval(()=>{const now=Date.now();for(const[k,a]of hits){const f=a.filter(t=>now-t<3600000);if(f.length)hits.set(k,f);else hits.delete(k);}},600000).unref?.();
+
+const validEmail=e=>typeof e==='string'&&e.length<=120&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(e);
+
+export async function requestLogin(emailRaw,ip){
+  const email=String(emailRaw||'').trim().toLowerCase();
+  if(!validEmail(email))return{status:400,body:{err:'Vul een geldig e-mailadres in.'}};
+  if(limited('ip:'+ip,10,3600000)||limited('em:'+email,3,600000))return{status:429,body:{err:'Even rustig: probeer het over een paar minuten opnieuw.'}};
+  const tok=rnd();
+  db.prepare('INSERT INTO logins(hash,email,exp) VALUES(?,?,?)').run(sha(tok),email,Date.now()+15*60000);
+  db.prepare('DELETE FROM logins WHERE exp<?').run(Date.now());
+  const link=`${APP_URL}/?login=${tok}`;
+  const sent=await sendMail(email,link);
+  if(!sent&&!DEV)return{status:503,body:{err:'Het versturen van e-mail staat nog niet aan op de server.'}};
+  return{status:200,body:{ok:true,dev:DEV&&!sent?link:undefined}};
+}
+
+function userOut(u){return{id:u.id,email:u.email,name:u.name,av:u.av};}
+export function verifyLogin(tok){
+  const row=db.prepare('SELECT * FROM logins WHERE hash=?').get(sha(String(tok||'')));
+  if(!row||row.exp<Date.now())return null;
+  db.prepare('DELETE FROM logins WHERE hash=?').run(row.hash);
+  let u=db.prepare('SELECT * FROM users WHERE email=?').get(row.email);
+  if(!u){
+    const base=row.email.split('@')[0].replace(/[^a-zA-Z0-9]+/g,' ').trim().split(' ')[0]||'Speler';
+    const name=(base.charAt(0).toUpperCase()+base.slice(1)).slice(0,14);
+    const r=db.prepare('INSERT INTO users(email,name,created) VALUES(?,?,?)').run(row.email,name,Date.now());
+    u=db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid);
+  }
+  const sess=rnd();
+  db.prepare('INSERT INTO sessions(hash,uid,created) VALUES(?,?,?)').run(sha(sess),u.id,Date.now());
+  return{sess,user:userOut(u)};
+}
+export function userBySession(sess){
+  if(!sess||typeof sess!=='string'||sess.length>80)return null;
+  const r=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.uid WHERE s.hash=?').get(sha(sess));
+  return r?userOut(r):null;
+}
+export function logout(sess){if(sess)db.prepare('DELETE FROM sessions WHERE hash=?').run(sha(String(sess)));}
+export function updateProfile(uid,{name,av}){
+  const n=String(name||'').replace(/[<>&"]/g,'').trim().slice(0,14);
+  if(n)db.prepare('UPDATE users SET name=? WHERE id=?').run(n,uid);
+  if(Number.isInteger(av)&&av>=0&&av<9)db.prepare('UPDATE users SET av=? WHERE id=?').run(av,uid);
+  return userOut(db.prepare('SELECT * FROM users WHERE id=?').get(uid));
+}
+
+/* ---------- resultaten ---------- */
+// players: [{uid,name,human,total,bols}] in zitvolgorde. Alleen potjes met minstens 2 mensen tellen voor de ranglijst.
+export function recordGame({code,np,rounds,players}){
+  const humans=players.filter(p=>p.human).length;
+  const sorted=[...players].sort((a,b)=>b.total-a.total);
+  const rankOf=t=>1+sorted.filter(p=>p.total>t).length;
+  const g=db.prepare('INSERT INTO games(code,ended,np,humans,rounds) VALUES(?,?,?,?,?)').run(code,Date.now(),np,humans,rounds);
+  const ins=db.prepare('INSERT INTO results(game_id,uid,name,seat,total,bols,rank,human) VALUES(?,?,?,?,?,?,?,?)');
+  players.forEach((p,i)=>ins.run(g.lastInsertRowid,p.uid||null,p.name,i,p.total,p.bols,rankOf(p.total),p.human?1:0));
+  return g.lastInsertRowid;
+}
+
+const MIN_GAMES=3;
+export function leaderboard(){
+  const rows=db.prepare(`
+    SELECT u.id,u.name,COUNT(*) games,SUM(r.rank=1) wins,ROUND(AVG(r.total),1) avg,SUM(r.total) pts,SUM(r.bols) bols
+    FROM results r JOIN users u ON u.id=r.uid JOIN games g ON g.id=r.game_id
+    WHERE r.uid IS NOT NULL AND g.humans>=2 GROUP BY u.id`).all()
+    .map(r=>({id:r.id,name:r.name,games:r.games,wins:r.wins,avg:r.avg,pts:r.pts,bols:r.bols,winPct:Math.round(100*r.wins/r.games)}));
+  const ranked=rows.filter(r=>r.games>=MIN_GAMES).sort((a,b)=>b.winPct-a.winPct||b.avg-a.avg||b.games-a.games);
+  const rest=rows.filter(r=>r.games<MIN_GAMES).sort((a,b)=>b.wins-a.wins||b.avg-a.avg);
+  return{min:MIN_GAMES,ranked,rest,persistent:PERSISTENT};
+}
+export function myStats(uid){
+  const s=db.prepare(`SELECT COUNT(*) games,COALESCE(SUM(r.rank=1),0) wins,ROUND(AVG(r.total),1) avg,MAX(r.total) best,COALESCE(SUM(r.bols),0) bols
+    FROM results r JOIN games g ON g.id=r.game_id WHERE r.uid=? AND g.humans>=2`).get(uid);
+  const recent=db.prepare(`SELECT g.ended,g.np,g.rounds,r.rank,r.total,r.bols,
+      (SELECT group_concat(x.name,', ') FROM results x WHERE x.game_id=g.id AND x.human=1 AND x.seat!=r.seat) others
+    FROM results r JOIN games g ON g.id=r.game_id WHERE r.uid=? AND g.humans>=2 ORDER BY g.ended DESC LIMIT 10`).all(uid);
+  return{...s,recent};
+}
+
+/* ---------- Inloggen met Google ---------- */
+export const GOOGLE_ID=process.env.GOOGLE_CLIENT_ID||'';
+// verifieert een Google ID-token en geeft een sessie terug. GOOGLE_TEST=1: "test:naam@mail" is een nep-token voor tests.
+export async function loginGoogle(credential){
+  let email,name;
+  if(process.env.GOOGLE_TEST==='1'&&String(credential).startsWith('test:')){
+    email=String(credential).slice(5).toLowerCase();name=email.split('@')[0];
+  }else{
+    if(!GOOGLE_ID||typeof credential!=='string'||credential.length>4000)return null;
+    const r=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(credential));
+    if(!r.ok)return null;
+    const j=await r.json();
+    if(j.aud!==GOOGLE_ID||!(j.iss==='accounts.google.com'||j.iss==='https://accounts.google.com'))return null;
+    if(+j.exp*1000<Date.now()||String(j.email_verified)!=='true')return null;
+    email=String(j.email||'').toLowerCase();name=j.given_name||j.name||email.split('@')[0];
+  }
+  if(!validEmail(email))return null;
+  let u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
+  if(!u){
+    const n=String(name).replace(/[<>&"]/g,'').trim().slice(0,14)||'Speler';
+    const r=db.prepare('INSERT INTO users(email,name,created) VALUES(?,?,?)').run(email,n,Date.now());
+    u=db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid);
+  }
+  const sess=rnd();
+  db.prepare('INSERT INTO sessions(hash,uid,created) VALUES(?,?,?)').run(sha(sess),u.id,Date.now());
+  return{sess,user:userOut(u)};
+}
+export const MAIL_ON=()=>!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);

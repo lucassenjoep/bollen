@@ -9,6 +9,14 @@ primary_region = "ams"
   auto_start_machines = false
   min_machines_running = 1
 
+[env]
+  GOOGLE_CLIENT_ID = "513106312305-k9gkk367usrij98m3kmlik7n7f8rgvs7.apps.googleusercontent.com"
+  APP_URL = "https://bollen.fly.dev"
+
+[mounts]
+  source = "bollen_data"
+  destination = "/data"
+
 [[vm]]
   size = 'shared-cpu-1x'
   memory = '256mb'

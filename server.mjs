@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {WebSocketServer} from 'ws';
 import E from './engine.cjs';
+import * as ACC from './accounts.mjs';
 
 const __dir=path.dirname(fileURLToPath(import.meta.url));
 const PUB=path.join(__dir,'public');
@@ -312,6 +313,13 @@ function endRound(R){
     rows.forEach((r,i)=>{R.totals[i]+=r.pts;});
     R.log.push({n:R.n,rows,idx:R.ri});
     R.phase=R.ri>=R.rounds.length-1?'end':'summary';
+    if(R.phase==='end'&&!R.recorded){
+      R.recorded=true;
+      try{
+        ACC.recordGame({code:R.code,np:R.players.length,rounds:R.rounds.length,
+          players:R.players.map((p,i)=>({uid:p.human?p.uid:null,name:p.name,human:p.human,total:R.totals[i],bols:R.log.filter(l=>l.rows[i].bol).length}))});
+      }catch(e){console.error('recordGame mislukt',e);}
+    }
   }
   R.players.forEach(p=>{p.ready=!p.human;});
   clearT(R);
@@ -332,7 +340,7 @@ function nextRound(R){
   startRound(R,R.replay);
 }
 function toLobby(R){
-  clearT(R);
+  clearT(R);R.recorded=false;
   R.phase='lobby';
   R.players=humans(R);
   R.players.forEach(p=>{p.hand=[];p.ready=false;});
@@ -378,6 +386,7 @@ function onMsg(ws,raw){
     }
     if(p.ws&&p.ws!==ws){try{p.ws.close();}catch{}}
     p.ws=ws;ws.R=R;ws.p=p;p.away=false;
+    {const u=ACC.userBySession(m.sess);p.uid=u?u.id:null;}
     if(R.phase==='lobby'||!p.name){p.name=cleanName(m.name,R,p);p.av=freeAv(R,m.av,p);}
     send(ws,{t:'joined',code:R.code,tok:p.tok});
     send(ws,{t:'chathist',msgs:R.chat});
@@ -480,9 +489,47 @@ function onClose(ws){
 
 /* ---------- http ---------- */
 const MIME={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'};
+async function googleReturn(req,res){
+  let b='';
+  req.on('data',d=>{b+=d;if(b.length>8000)req.destroy();});
+  req.on('end',async()=>{
+    try{
+      const f=new URLSearchParams(b);
+      const ck=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('g_csrf_token='));
+      const okCsrf=ck&&ck.slice(13)&&ck.slice(13)===f.get('g_csrf_token');
+      const r=okCsrf?await ACC.loginGoogle(f.get('credential')):null;
+      res.statusCode=303;
+      res.setHeader('Location',r?'/#login='+r.sess:'/#loginfout=1');
+      res.setHeader('Cache-Control','no-store');
+      res.end();
+    }catch(e){console.error('google',e);res.statusCode=303;res.setHeader('Location','/#loginfout=1');res.end();}
+  });
+}
+function readJson(req){
+  return new Promise(res=>{let b='';req.on('data',d=>{b+=d;if(b.length>5000)req.destroy();});req.on('end',()=>{try{res(JSON.parse(b||'{}'));}catch{res({});}});req.on('error',()=>res({}));});
+}
+const jsonOut=(res,status,obj)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(obj));};
+const bearer=req=>String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+async function api(req,res,u){
+  const ip=String(req.headers['fly-client-ip']||req.socket.remoteAddress||'');
+  try{
+    if(u==='/api/login/request'&&req.method==='POST'){const b=await readJson(req);const r=await ACC.requestLogin(b.email,ip);return jsonOut(res,r.status,r.body);}
+    if(u==='/api/login/verify'&&req.method==='POST'){const b=await readJson(req);const r=ACC.verifyLogin(b.token);return r?jsonOut(res,200,r):jsonOut(res,400,{err:'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.'});}
+    if(u==='/api/config'&&req.method==='GET')return jsonOut(res,200,{google:ACC.GOOGLE_ID||null,mail:ACC.MAIL_ON()||process.env.DEV_LOGIN==='1'});
+    if(u==='/api/leaderboard'&&req.method==='GET')return jsonOut(res,200,ACC.leaderboard());
+    const me=ACC.userBySession(bearer(req));
+    if(u==='/api/me'&&req.method==='GET')return me?jsonOut(res,200,{user:me,stats:ACC.myStats(me.id)}):jsonOut(res,401,{err:'Niet ingelogd.'});
+    if(u==='/api/me'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return jsonOut(res,200,{user:ACC.updateProfile(me.id,b)});}
+    if(u==='/api/logout'&&req.method==='POST'){ACC.logout(bearer(req));return jsonOut(res,200,{ok:true});}
+    return jsonOut(res,404,{err:'onbekend'});
+  }catch(e){console.error('api',e);return jsonOut(res,500,{err:'Er ging iets mis op de server.'});}
+}
 const server=http.createServer((req,res)=>{
   let u=decodeURIComponent((req.url||'/').split('?')[0]);
+  if(u.startsWith('/api/')){api(req,res,u);return;}
+  if(u==='/auth/google'&&req.method==='POST'){googleReturn(req,res);return;}
   if(u==='/healthz'){res.end('ok');return;}
+  if(u==='/privacy'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bollen – privacy</title><body style="font:16px/1.5 system-ui;max-width:640px;margin:2em auto;padding:0 1em"><h1>Privacy</h1><p>Bollen is een hobbyproject van Joep Lucassen. Als je inlogt met Google bewaren we alleen je e-mailadres en naam, om je account, je naam in spellen en het leaderboard te tonen. Daarnaast bewaren we de uitslagen van spellen met meerdere spelers.</p><p>We gebruiken geen advertenties of tracking en delen je gegevens met niemand. Wil je je account en gegevens laten verwijderen? Mail joep.lucassen@gmail.com.</p><p><a href="/">Terug naar het spel</a></p></body></html>');return;}
   if(u==='/'||u==='')u='/index.html';
   const f=path.normalize(path.join(PUB,u));
   if(!f.startsWith(PUB)){res.statusCode=403;res.end();return;}
@@ -494,7 +541,7 @@ const server=http.createServer((req,res)=>{
       res.setHeader('Cache-Control','no-cache');
       res.end(buf.toString().replace('<!--MP-->','<script>window.BOLLEN_MP=1</script>'));
     }else{
-      res.setHeader('Cache-Control',ext==='.js'?'no-cache':'public, max-age=86400');
+      res.setHeader('Cache-Control',(ext==='.js'||ext==='.webmanifest')?'no-cache':'public, max-age=86400');
       res.end(buf);
     }
   });

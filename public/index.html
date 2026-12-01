@@ -2,7 +2,15 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a170d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bollen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/assets/icon-192.png">
 <title>Bollen</title>
 <!--MP-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +45,7 @@ body{
 body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 20%,#140c08b0 100%);pointer-events:none;z-index:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:0 12px;overflow-y:auto;overflow-x:hidden}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left));overflow-y:auto;overflow-x:hidden}
 
 header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .brand{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:.1em;color:var(--gold);text-shadow:0 3px #160d08;flex:1;line-height:1}
@@ -209,7 +217,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 #chat input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid #bc8d4d88;background:#140c07;color:#f4e6c8;padding:0 10px;font-size:16px}
 #chat form button{height:40px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(#ffd98a,#c38f4a);color:#2a1a10;font-weight:800}
 .cbadge{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:9px;background:#d9482f;color:#fff;font-size:11px;line-height:16px;text-align:center}
-#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#2a1a10;border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;box-shadow:0 6px 20px #000a;display:none;max-width:90vw;text-align:center}
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#2a1a10;border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;box-shadow:0 6px 20px #000a;display:none;max-width:90vw;text-align:center}
 .inp{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid #6a5530;background:#1d130c;color:var(--text);font-family:inherit}
 .code{font-family:var(--display);letter-spacing:.22em;color:var(--gold)}
 .lobbyp{display:flex;align-items:center;gap:10px;padding:5px 0}
@@ -1412,7 +1420,7 @@ function toast(msg,ms){
   t.textContent=msg;t.style.display='block';
   clearTimeout(toast.t);toast.t=setTimeout(()=>{t.style.display='none';},ms||2600);
 }
-function mpSend(o){if(MP&&MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify(o));}
+function mpSend(o){if(o&&(o.t==='join'||o.t==='create')&&ACC.sess)o.sess=ACC.sess;if(MP&&MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify(o));}
 function mpConnect(){
   return new Promise((res,rej)=>{
     let opened=false;
@@ -1679,6 +1687,81 @@ function showRules(then){
     <div class="row" style="margin-top:14px"><button class="btn" id="rulesOk">${then?'Begrepen, start':'Sluiten'}</button></div></div></div>`;
   $('#rulesOk').onclick=()=>{try{localStorage.setItem('bollen-rules','1');}catch(e){}if(then)then();else showStart();};
 }
+
+/* ---------- account, ranglijst, PWA ---------- */
+const ACC={sess:lsGet('bollen-sess')||'',user:null,cfg:null};
+const accApi=async(p,o)=>{o=o||{};o.headers=Object.assign({'Content-Type':'application/json'},o.headers||{});if(ACC.sess)o.headers.Authorization='Bearer '+ACC.sess;const r=await fetch(p,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.err||'Fout'),{status:r.status});return j;};
+async function accInit(){
+  if(!window.BOLLEN_MP)return;
+  try{ACC.cfg=await accApi('/api/config');}catch(e){ACC.cfg={};}
+  if(ACC.sess){
+    try{const j=await accApi('/api/me');ACC.user=j.user;if(!MPS.name){MPS.name=j.user.name;lsSet('bollen-naam',MPS.name);}}
+    catch(e){if(e.status===401){ACC.sess='';lsDel('bollen-sess');}}
+  }
+  if($('#overlay .sheet #setBtn'))showStart();
+}
+function accHash(){
+  const h=location.hash||'';
+  if(h.startsWith('#login=')){ACC.sess=h.slice(7);lsSet('bollen-sess',ACC.sess);toast('Je bent ingelogd');}
+  else if(h==='#loginfout=1')toast('Inloggen is niet gelukt. Probeer het nog eens.',4000);
+  else return;
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+}
+function loadGsi(){return new Promise((ok,no)=>{if(window.google&&google.accounts)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+function showLogin(back){
+  const ov=$('#overlay');
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Inloggen</h2>
+    <p style="font-size:14px;margin:8px 0 14px">Inloggen is optioneel. Met een account komen je multiplayer-uitslagen op de ranglijst en zie je je eigen statistieken terug. Er is geen wachtwoord: je logt in met je Google-account.</p>
+    <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+    <p id="gmsg" class="nkv no" style="display:none"></p>
+    <div class="row" style="margin-top:14px"><button class="btn alt" id="lgBack">Terug</button></div></div></div>`;
+  $('#lgBack').onclick=()=>back?back():showStart();
+  const msg=t=>{const m=$('#gmsg');m.textContent=t;m.style.display='block';};
+  if(!ACC.cfg||!ACC.cfg.google){msg('Inloggen is nog niet beschikbaar.');return;}
+  loadGsi().then(()=>{
+    google.accounts.id.initialize({client_id:ACC.cfg.google,ux_mode:'redirect',login_uri:location.origin+'/auth/google'});
+    google.accounts.id.renderButton($('#gbtn'),{theme:'filled_black',size:'large',text:'signin_with',shape:'pill',locale:'nl',width:260});
+  }).catch(()=>msg('Kon Google niet laden. Controleer je verbinding.'));
+}
+async function showAccount(back){
+  const ov=$('#overlay');
+  if(!ACC.user){showLogin(back);return;}
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Mijn account</h2><p style="font-size:13px;margin:4px 0 10px;opacity:.8">${esc(ACC.user.email)}</p>
+    <div class="cap" style="margin:8px 0 6px">Naam in het spel</div>
+    <div style="display:flex;gap:8px"><input class="inp" id="acName" maxlength="14" value="${esc(ACC.user.name)}" autocomplete="off"><button class="btn alt" id="acSave" style="flex:none;min-width:90px">Bewaar</button></div>
+    <div id="acStats" style="margin-top:14px;font-size:14px">Laden…</div>
+    <div class="row" style="margin-top:14px"><button class="btn alt" id="acOut">Uitloggen</button></div>
+    <div class="row" style="margin-top:4px"><button class="btn" id="acBack">Terug</button></div></div></div>`;
+  const goBack=()=>back?back():showStart();
+  $('#acBack').onclick=goBack;
+  $('#acSave').onclick=async()=>{try{const j=await accApi('/api/me',{method:'POST',body:JSON.stringify({name:$('#acName').value,av:SETUP.av})});ACC.user=j.user;MPS.name=j.user.name;lsSet('bollen-naam',MPS.name);toast('Bewaard');}catch(e){toast(e.message);}};
+  $('#acOut').onclick=async()=>{try{await accApi('/api/logout',{method:'POST'});}catch(e){}ACC.sess='';ACC.user=null;lsDel('bollen-sess');toast('Uitgelogd');goBack();};
+  try{
+    const j=await accApi('/api/me');const st=j.stats||{};
+    const rows=(st.recent||[]).map(r=>`<tr><td>${new Date(r.ended).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}</td><td>${r.rank}e van ${r.np}</td><td style="text-align:right">${r.total} pt</td><td style="opacity:.75">${esc(r.others||'')}</td></tr>`).join('');
+    $('#acStats').innerHTML=st.games?`<div>${st.games} spellen · ${st.wins} gewonnen · gemiddeld ${st.avg} · beste ${st.best}</div>
+      <table style="width:100%;margin-top:8px;font-size:13px;border-collapse:collapse">${rows}</table>`:'Nog geen multiplayer-spellen gespeeld. Speel een spel met minstens twee mensen om je statistieken te zien.';
+  }catch(e){$('#acStats').textContent='';}
+}
+async function showBoard(back){
+  const ov=$('#overlay');
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Ranglijst</h2><div id="bd" style="margin-top:10px;font-size:14px">Laden…</div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="bdBack">Terug</button></div></div></div>`;
+  $('#bdBack').onclick=()=>back?back():showStart();
+  try{
+    const j=await accApi('/api/leaderboard');
+    const me=ACC.user?ACC.user.id:null;
+    const row=(r,i)=>`<tr${r.id===me?' style="font-weight:700;color:#ffd98a"':''}><td>${i?i+'.':''}</td><td>${esc(r.name)}</td><td style="text-align:right">${r.winPct}%</td><td style="text-align:right">${r.avg}</td><td style="text-align:right">${r.games}</td></tr>`;
+    const head='<tr style="opacity:.7;font-size:12px"><td></td><td>Speler</td><td style="text-align:right">Winst</td><td style="text-align:right">Gem.</td><td style="text-align:right">Spel.</td></tr>';
+    let h='';
+    h+=j.ranked.length?`<table style="width:100%;border-collapse:collapse">${head}${j.ranked.map((r,i)=>row(r,i+1)).join('')}</table>`:`<p>Nog niemand heeft ${j.min} spellen gespeeld.</p>`;
+    if(j.rest.length)h+=`<div class="cap" style="margin:14px 0 6px">Nog geen ${j.min} spellen</div><table style="width:100%;border-collapse:collapse;opacity:.85">${j.rest.map(r=>row(r,0)).join('')}</table>`;
+    h+=`<p style="margin-top:12px;font-size:12px;opacity:.7">Alleen spellen met minstens twee mensen tellen mee. Je komt op de lijst na ${j.min} spellen.</p>`;
+    if(!j.persistent)h+='<p style="font-size:12px;color:#e9a37a">Let op: scores worden op dit moment nog niet permanent bewaard.</p>';
+    $('#bd').innerHTML=h;
+  }catch(e){$('#bd').textContent='Kon de ranglijst niet laden.';}
+}
+if('serviceWorker' in navigator&&window.BOLLEN_MP)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 function showStart(){
   hide3d();
   const np=SETUP.np;
@@ -1693,6 +1776,7 @@ function showStart(){
     <div class="cap" style="margin:14px 0 6px">Kies je personage</div>
     <div class="avpick">${[0,1,2,3,4,5,6,7,8].map(i=>`<button class="avb${i===SETUP.av?' on':''}" data-av="${i}" style="background-image:url(assets/av${i}.jpg)" aria-label="Personage ${i+1}"></button>`).join('')}</div>
     <div class="row"><button class="btn" id="go">Start spel</button></div>
+    ${window.BOLLEN_MP?`<div style="display:flex;gap:8px;margin-top:6px"><button class="btn alt" id="accBtn" style="font-size:14px;flex:1">${ACC.user?esc(ACC.user.name):'Inloggen'}</button><button class="btn alt" id="boardBtn" style="font-size:14px;flex:1">Ranglijst</button></div>`:''}
     <div class="row" style="margin-top:4px"><button class="btn alt" id="setBtn" style="font-size:14px">Instellingen</button></div></div></div>`;
   document.querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{SETUP.np=+b.dataset.np;showStart();});
   document.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>{SETUP.lvl=b.dataset.lvl;LEVEL=SETUP.lvl;try{localStorage.setItem('bollen-lvl',SETUP.lvl);}catch(e){}showStart();});
@@ -1700,6 +1784,7 @@ function showStart(){
   const mm=$('#mMulti');if(mm)mm.onclick=()=>showMulti();
   $('#rulesBtn').onclick=()=>showRules(null);
   $('#setBtn').onclick=()=>showSound(showStart);
+  const ab=$('#accBtn');if(ab){ab.onclick=()=>showAccount(showStart);$('#boardBtn').onclick=()=>showBoard(showStart);}
   const go=()=>{snd.unlock();if(music.style!=='uit')music.ensure();$('#overlay').innerHTML='';newGame(SETUP.np);};
   $('#go').onclick=()=>{let seen=false;try{seen=!!localStorage.getItem('bollen-rules');}catch(e){}if(seen)go();else showRules(go);};
 }
@@ -1709,7 +1794,9 @@ try{const sl=localStorage.getItem('bollen-lvl');if(sl&&LEVELS[sl]){SETUP.lvl=sl;
 try{const sa=+localStorage.getItem('bollen-av');if(sa>=0&&sa<9&&localStorage.getItem('bollen-av')!==null)SETUP.av=sa;}catch(e){}
 document.addEventListener('pointerdown',()=>{snd.unlock();if(music.style!=='uit')music.ensure();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)music.next=0;});
+if(window.BOLLEN_MP)accHash();
 showStart();
+if(window.BOLLEN_MP)accInit();
 if(window.BOLLEN_MP){
   const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
   if(rc){if(lsGet('bollen-tok-'+rc)&&MPS.name)mpGo(rc);else showMulti(rc);}
