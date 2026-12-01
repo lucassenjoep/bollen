@@ -250,6 +250,24 @@ header{position:relative;z-index:3}
 .plab3d{position:absolute;transform:translate(-50%,0);font-size:11px;color:#e8d4a8;background:#1a0f0acc;border:1px solid var(--line);border-radius:10px;padding:3px 9px;white-space:nowrap;z-index:2;text-align:center}
 .plab3d b{color:var(--text);font-family:var(--display)}.plab3d b.r{color:#ff8a78}
 .s3d .pl.p3{min-width:50px;max-width:62px;padding:3px 3px 4px}.s3d .pl.p3 .nm{font-size:10.5px}.s3d .pl.p3 .score{font-size:14px}.s3d .pl.p3 .won{display:none}
+.tbub{position:fixed;z-index:98;transform:translate(-50%,-100%);background:#fff7e4;color:#2a1a0a;border-radius:14px;padding:6px 12px;font-weight:800;font-size:15px;box-shadow:0 6px 20px #0008;animation:tpop .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none;max-width:70vw;text-align:center}
+.tbub small{display:block;font-size:10px;opacity:.6;font-weight:700}
+@keyframes tpop{from{transform:translate(-50%,-80%) scale(.4);opacity:0}}
+.pl.shk{animation:tshk .6s}@keyframes tshk{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+#tsheet{position:fixed;inset:0;z-index:90;background:#0007;display:flex;align-items:flex-end;justify-content:center}
+#tsheet .tin{background:#1b2a22;color:#fff7e4;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));width:min(520px,100%)}
+.ttabs{display:flex;gap:6px}.ttab,.tchip,.tph{border:0;border-radius:12px;padding:10px 12px;font:inherit;font-weight:800;background:#ffffff1c;color:inherit}
+.ttab{flex:1}.ttab.on,.tchip.on{background:#e3b65f;color:#2a1a0a}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tchip{padding:6px 12px}
+.tphs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.tph{padding:14px 8px;font-size:16px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:8px;margin:34px 0 14px;min-height:190px}
+.pcol{display:flex;flex-direction:column;align-items:center;width:30%;font-size:14px;animation:prise .6s both}
+.pcol small{opacity:.7;font-weight:700}
+.pav{width:54px;height:54px;border-radius:50%;background-size:cover;border:3px solid #e3b65f;position:relative;margin-bottom:4px}
+.crown{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:24px;animation:tpop .6s 1.4s both}
+.pblk{width:100%;height:0;background:linear-gradient(#e3b65f,#a87a25);border-radius:8px 8px 0 0;margin-top:4px;display:flex;align-items:flex-start;justify-content:center;font-size:26px;font-weight:900;color:#2a1a0a;padding-top:6px;animation:pgrow .8s both}
+@keyframes pgrow{to{height:var(--h)}}@keyframes prise{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.pblk,.pcol,.crown,.tbub,.pl.shk{animation:none!important}.pblk{height:var(--h)}}
 </style>
 </head>
 <body>
@@ -1120,9 +1138,9 @@ function plateHTML(i){
   const p=G.players[i],th=ang(i);
   const x=50+Math.cos(th)*50,y=50+Math.sin(th)*50;
   const turn=(G.phase==='bid'||G.phase==='play')&&G.turn===i?' turn':'';
-  if(i===0)return `<div class="pl me${turn}">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="mid"><div class="nm">Jij</div>${scoreHTML(i)}</div>${wonHTML(i)}</div>`;
+  if(i===0)return `<div class="pl me${turn}" data-i="0">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="mid"><div class="nm">Jij</div>${scoreHTML(i)}</div>${wonHTML(i)}</div>`;
   if(T3)return `<div class="pl p3${turn}${p.off?' off':''}" data-i="${i}">${badgesHTML(i)}<div class="nm">${p.name}</div>${scoreHTML(i)}${wonHTML(i)}</div>`;
-  return `<div class="pl${turn}${p.off?' off':''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="nm">${p.name}</div>${scoreHTML(i)}${wonHTML(i)}</div>`;
+  return `<div class="pl${turn}${p.off?' off':''}" data-i="${i}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${badgesHTML(i)}<div class="av" style="background-image:url(assets/av${p.av}.jpg)"></div><div class="nm">${p.name}</div>${scoreHTML(i)}${wonHTML(i)}</div>`;
 }
 
 function pileHTML(){
@@ -1183,6 +1201,7 @@ function render(){
   <header>
     <div class="brand">Bollen<small>${sub}</small></div>
     ${G.mp?`<button class="btn-s" id="chatBtn">Chat${MP&&MP.unread?`<span class="cbadge">${MP.unread}</span>`:''}</button>`:''}
+    ${G.mp?'<button class="btn-s" id="tauntBtn" aria-label="Juichen of schelden">😜</button>':''}
     <button class="btn-s" id="sndBtn" aria-label="Instellingen" title="Instellingen">⚙︎</button>
     <button class="btn-s" id="scoreBtn">Score</button>
   </header>
@@ -1216,7 +1235,7 @@ function render(){
   if(T3)sync3d();
 
   $('#scoreBtn').onclick=showScore;
-  {const cb=$('#chatBtn');if(cb)cb.onclick=openChat;}
+  {const cb=$('#chatBtn');if(cb)cb.onclick=openChat;const tb=$('#tauntBtn');if(tb)tb.onclick=openTaunt;}
   $('#sndBtn').onclick=showSound;
   const nx=$('#introNext');if(nx)nx.onclick=introAdvance;
   document.querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>{if(G.phase==='bid'&&G.turn===0)placeBid(0,+b.dataset.bid);});
@@ -1302,11 +1321,14 @@ function renderOverlay(){
       body=`<h2>Iedereen een bol</h2><p>Deze ronde telt niet. Je speelt hem opnieuw.</p>${tableHTML([...prev,cur])}
       <div class="row">${nextBtn('Ronde opnieuw spelen')}</div>`;
     }else if(G.phase==='end'){
-      const order=G.players.map((p,i)=>({name:p.name,t:G.total[i],b:G.log.filter(l=>l.rows[i].bol).length})).sort((a,b)=>b.t-a.t);
-      body=`<h2>${order[0].name==='Jij'?'Je wint!':order[0].name+' wint'}</h2><p>Eindstand na ${G.rounds.length} rondes.</p>
-      <div class="rank">${order.map((o,i)=>`<div><span>${i+1}. ${o.name} <small style="font-weight:600;opacity:.7">${o.b} bol${o.b===1?'':'len'}</small></span><span>${o.t}</span></div>`).join('')}</div>
-      ${tableHTML(G.log.slice(-3))}
-      <div class="row">${G.mp?(G.host?'<button class="btn" id="again">Nog een spel</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button>${G.mp?'<button class="btn alt" id="leave">Verlaten</button>':'<button class="btn alt" id="nk">Nakaarten</button>'}</div>`;
+      const order=G.players.map((p,i)=>({name:p.name,av:p.av,t:G.total[i],b:G.log.filter(l=>l.rows[i].bol).length})).sort((a,b)=>b.t-a.t);
+      const key='e'+(G.rid||'')+'|'+G.total.join(',');
+      const old=ov.querySelector('.podium');if(old&&old.dataset.k===key)return;
+      const win=order[0].name==='Jij'?'Je wint!':order[0].name+' wint!';
+      body=`<h2 style="text-align:center">🏆 ${esc(win)}</h2>${podiumHTML(order).replace('class="podium"','class="podium" data-k="'+key+'"')}
+      ${order.length>3?`<div class="rank">${order.slice(3).map((o,i)=>`<div><span>${i+4}. ${esc(o.name)} <small style="font-weight:600;opacity:.7">${o.b} bol${o.b===1?'':'len'}</small></span><span>${o.t}</span></div>`).join('')}</div>`:''}
+      <div class="row">${G.mp?(G.host?'<button class="btn" id="rem">Rematch</button><button class="btn" id="cont">Speel door</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button>${G.mp?(G.host?'<button class="btn alt" id="again">Naar lobby</button>':'')+'<button class="btn alt" id="leave">Verlaten</button>':''}</div>`;
+      setTimeout(()=>{snd.unlock();try{FX.tada();}catch(e){}confetti(160,true);setTimeout(()=>confetti(120,true),1200);},300);
     }else{
       body=`<h2>Ronde ${G.ri+1} klaar</h2>${tableHTML(G.log.slice(-3))}
       <div class="row">${nextBtn('Volgende ronde')}${G.mp?'':'<button class="btn alt" id="nk">Nakaarten</button>'}</div>`;
@@ -1314,6 +1336,7 @@ function renderOverlay(){
     ov.innerHTML=`<div class="ov"><div class="sheet">${body}</div></div>`;
     const nx=$('#next');if(nx)nx.onclick=()=>{if(G.mp){mpSend({t:'next'});G.ready[0]=true;ov.innerHTML='';renderOverlay();return;}ov.innerHTML='';startRound(G.replay);};
     const ag=$('#again');if(ag)ag.onclick=()=>{if(G.mp){mpSend({t:'again'});return;}ov.innerHTML='';showStart();};
+    {const r=$('#rem');if(r)r.onclick=()=>mpSend({t:'again',mode:'rematch'});const c=$('#cont');if(c)c.onclick=()=>mpSend({t:'again',mode:'continue'});}
     const lv=$('#leave');if(lv)lv.onclick=mpLeave;
     const sa=$('#showAll');if(sa)sa.onclick=showScore;
     const nk=$('#nk');if(nk)nk.onclick=showNakaarten;
@@ -1401,10 +1424,12 @@ function showSound(back){
       <div class="cap" style="margin:14px 0 6px">Effecten (kaarten, slagen)</div>
       <div class="seg"><button class="segbtn${snd.on?' on':''}" id="fxOn" style="font-size:15px">Aan</button><button class="segbtn${snd.on?'':' on'}" id="fxOff" style="font-size:15px">Uit</button></div>
       ${soundPicker()}
+      ${MP||window.BOLLEN_MP?`<div class="cap" style="margin:14px 0 6px">Gespot van anderen (multiplayer)</div><div class="seg"><button class="segbtn${tauntMuted()?'':' on'}" id="spOn" style="font-size:15px">Aan</button><button class="segbtn${tauntMuted()?' on':''}" id="spOff" style="font-size:15px">Uit</button></div>`:''}
       <div class="row" style="margin-top:16px"><button class="btn" id="closeSnd">Klaar</button></div></div></div>`;
     $('#fxOn').onclick=()=>{snd.on=true;snd.unlock();try{localStorage.setItem('bollen-geluid','1');}catch(e){}snd.card();draw();};
     $('#fxOff').onclick=()=>{snd.on=false;try{localStorage.setItem('bollen-geluid','0');}catch(e){}draw();};
     bindSound(draw);
+    {const a=$('#spOn'),b=$('#spOff');if(a)a.onclick=()=>{try{localStorage.setItem('bollen-nospot','0');}catch(e){}draw();};if(b)b.onclick=()=>{try{localStorage.setItem('bollen-nospot','1');}catch(e){}draw();};}
     $('#closeSnd').onclick=()=>{ov.innerHTML='';if(back)back();else renderOverlay();};
   };
   draw();
@@ -1463,15 +1488,101 @@ async function mpGo(code){
   catch(e){MP=null;showMulti(code,'Geen verbinding met de spelserver. Probeer het zo nog eens.');return;}
   mpSend(code?{t:'join',code,tok:MP.tok,name,av:SETUP.av}:{t:'create',name,av:SETUP.av});
 }
+/* ---------- juichen / schelden ---------- */
+const TPH={
+ lach:[['lach_bol','houdt van bollen!','trombone',1],['lach_pom','Pom pom pom pommm!','pom'],['lach_ooh','Ooooh…','ooh'],['lach_bonk','Bonk!','slide']],
+ scheld:[['scheld_konijn','Nazikonijnen 🐰','slide'],['scheld_genaaid','Genaaid!','slide'],['scheld_flikker','Flikker op!','slide'],['scheld_dag','Ja dag!','pom']],
+ juich:[['juich_gefeliciteerd','Gefeliciteerd! 🎉','tada',0,1],['juich_goed','Goed gespeeld! 👏','applause',0,1],['juich_succes','Veel succes!','xylo'],['juich_slag','Wat een slag! 🔥','horn',0,1]]};
+const TFX={};for(const k in TPH)TPH[k].forEach(p=>TFX[p[0]]=p);
+function fxTone(f,t,d,type,v,f2){const c=snd.ctx;if(!c)return;const o=c.createOscillator(),g=c.createGain(),s=c.currentTime+t;
+  o.type=type||'sine';o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);
+  g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(v||.15,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+d);
+  o.connect(g).connect(snd.master||c.destination);o.start(s);o.stop(s+d+.05);}
+function fxNoise(t,d,v,freq){const c=snd.ctx;if(!c)return;const len=Math.max(1,Math.floor(c.sampleRate*d)),b=c.createBuffer(1,len,c.sampleRate),da=b.getChannelData(0);
+  for(let i=0;i<len;i++)da[i]=(Math.random()*2-1)*(1-i/len);
+  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq||2500;g.gain.value=v||.15;
+  s.connect(f).connect(g).connect(snd.master||c.destination);s.start(c.currentTime+t);}
+const FX={
+  trombone(){[233,220,208].forEach((f,i)=>fxTone(f,i*.5,.45,'sawtooth',.12));fxTone(196,1.5,1,'sawtooth',.12,150);},
+  pom(){[196,196,196].forEach((f,i)=>{fxTone(f,i*.3,.22,'square',.09);fxTone(f/2,i*.3,.22,'sawtooth',.09);});fxTone(147,.95,.9,'square',.1);fxTone(74,.95,.9,'sawtooth',.1);},
+  ooh(){for(let k=0;k<5;k++){fxTone(280+k*18,0,1.3,'triangle',.05,420+k*10);fxTone(420+k*10,1.3,.8,'triangle',.04,260+k*6);}},
+  slide(){fxTone(1500,0,.8,'sine',.14,180);fxTone(110,.82,.18,'square',.16);fxNoise(.82,.12,.2,500);},
+  tada(){[523,659,784].forEach((f,i)=>fxTone(f,i*.11,.28,'square',.07));fxTone(1047,.36,1,'square',.09);fxTone(523,.36,1,'triangle',.08);fxNoise(.36,.7,.12,6000);},
+  applause(){for(let i=0;i<46;i++)fxNoise(Math.random()*2,.07,.1,1800+Math.random()*3000);},
+  xylo(){[784,880,988,1175,1568].forEach((f,i)=>{fxTone(f,i*.1,.5,'sine',.14);fxTone(f*2,i*.1,.25,'sine',.04);});},
+  horn(){fxTone(520,0,.5,'sawtooth',.06,820);fxNoise(.5,.25,.16,5000);fxNoise(.55,.25,.12,3000);}};
+let CF={parts:[],raf:0,cv:null};
+function confetti(n,big){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(!CF.cv){const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99';document.body.appendChild(c);CF.cv=c;}
+  const cv=CF.cv,d=window.devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;
+  const cols=['#e3b65f','#d9483b','#2fd36b','#6fb1ff','#fff7e4','#ff9ad1'];
+  for(let i=0;i<(n||110);i++)CF.parts.push({x:cv.width*(big?Math.random():.2+Math.random()*.6),y:big?-20*d:cv.height*.55,vx:(Math.random()-.5)*(big?5:9)*d,vy:big?Math.random()*3*d:-(6+Math.random()*10)*d,r:(4+Math.random()*5)*d,c:cols[i%cols.length],a:Math.random()*6,va:(Math.random()-.5)*.3,life:big?200+Math.random()*80:110+Math.random()*60});
+  if(!CF.raf)cfLoop();
+}
+function cfLoop(){const cv=CF.cv,cx=cv.getContext('2d'),d=window.devicePixelRatio||1;cx.clearRect(0,0,cv.width,cv.height);
+  CF.parts.forEach(p=>{p.vy+=.22*d;p.x+=p.vx;p.y+=p.vy;p.vx*=.992;p.a+=p.va;p.life--;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.globalAlpha=Math.min(1,p.life/40);cx.fillStyle=p.c;cx.fillRect(-p.r,-p.r/2,p.r*2,p.r);cx.restore();});
+  CF.parts=CF.parts.filter(p=>p.life>0&&p.y<cv.height+40);CF.raf=CF.parts.length?requestAnimationFrame(cfLoop):0;if(!CF.parts.length)cx.clearRect(0,0,cv.width,cv.height);}
+const tauntMuted=()=>lsGet('bollen-nospot')==='1';
+function tauntText(id,toName){const p=TFX[id];return id==='lach_bol'?toName+' '+p[1]:p[1];}
+function showTaunt(m){
+  if(!G||!G.mp||tauntMuted())return;
+  const np=G.np,me=G.me,R=i=>(i-me+np)%np,f=R(m.from),t=m.to<0?-1:R(m.to),p=TFX[m.id];if(!p)return;
+  const fromName=f===0?'Jij':G.players[f].name,toName=t<0?'iedereen':t===0?'jou':G.players[t].name;
+  const txt=m.id==='lach_bol'?(t===0?'Je':G.players[t].name)+' houdt van bollen!':p[1];
+  const anchor=document.querySelector(`.pl[data-i="${t<0?f:t}"]`);
+  const b=document.createElement('div');b.className='tbub';
+  b.innerHTML=`<small>${esc(fromName)}${t>=0?' → '+esc(toName):''}</small>${esc(txt)}`;
+  document.body.appendChild(b);
+  const r=anchor?anchor.getBoundingClientRect():{left:innerWidth/2,top:innerHeight/2,width:0};
+  b.style.left=Math.min(innerWidth-10,Math.max(10,r.left+r.width/2))+'px';b.style.top=Math.max(60,r.top-6)+'px';
+  setTimeout(()=>b.remove(),3600);
+  if(anchor){anchor.classList.add('shk');setTimeout(()=>anchor.classList.remove('shk'),700);}
+  try{if(!snd.ctx||snd.on!==false){snd.unlock();FX[p[2]]&&FX[p[2]]();}}catch(e){}
+  if(p[4])confetti();
+}
+function openTaunt(){
+  if(!G||!G.mp)return;
+  let kind='lach',to=null;
+  const sh=document.createElement('div');sh.id='tsheet';document.body.appendChild(sh);
+  const close=()=>sh.remove();
+  const draw=()=>{
+    const others=G.players.map((p,i)=>({p,i})).filter(x=>x.i>0&&x.p.human);
+    const bolOf=i=>G.log.some(l=>l.rows[i]&&l.rows[i].bol);
+    if(kind!=='juich'&&(to==null||to<0))to=others.length?others[0].i:null;
+    if(kind==='juich'&&to==null)to=-1;
+    const chips=(kind==='juich'?[{p:{name:'Iedereen'},i:-1}]:[]).concat(others).map(x=>`<button class="tchip${x.i===to?' on':''}" data-i="${x.i}">${esc(x.p.name)}</button>`).join('');
+    const phr=TPH[kind].filter(p=>!p[3]||(to>0&&bolOf(to))).map(p=>`<button class="tph" data-id="${p[0]}">${esc(p[0]==='lach_bol'?(to>0?G.players[to].name:'')+' '+p[1]:p[1])}</button>`).join('');
+    sh.innerHTML=`<div class="tin"><div class="ttabs">${[['lach','Uitlachen'],['scheld','Schelden'],['juich','Juichen']].map(([k,l])=>`<button class="ttab${k===kind?' on':''}" data-k="${k}">${l}</button>`).join('')}</div>
+      <div class="tchips">${chips||'<small>Geen andere spelers</small>'}</div><div class="tphs">${phr}</div>
+      <div class="row"><button class="btn alt" id="tclose">Sluiten</button></div></div>`;
+    sh.querySelectorAll('.ttab').forEach(b=>b.onclick=()=>{kind=b.dataset.k;to=kind==='juich'?-1:null;draw();});
+    sh.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{to=+b.dataset.i;draw();});
+    sh.querySelectorAll('.tph').forEach(b=>b.onclick=()=>{
+      const now=Date.now();if(MP.tlast&&now-MP.tlast<10000){toast('Even wachten…',1500);return;}
+      MP.tlast=now;snd.unlock();mpSend({t:'taunt',to:to<0?-1:(to+G.me)%G.np,id:b.dataset.id});close();});
+    $('#tclose').onclick=close;
+  };
+  sh.onclick=e=>{if(e.target===sh)close();};
+  draw();
+}
+/* ---------- podium ---------- */
+function podiumHTML(order){
+  const top=order.slice(0,3),h=[78,108,58],pos=[1,0,2];
+  const cols=pos.filter(k=>top[k]).map(k=>{const o=top[k];return `<div class="pcol"><div class="pav" style="background-image:url(assets/av${o.av}.jpg)">${k===0?'<span class="crown">👑</span>':''}</div><b>${esc(o.name)}</b><small>${o.t} pt</small><div class="pblk" style="--h:${h[k===0?1:k===1?0:2]}px;animation-delay:${k===0?'.9s':k===1?'.5s':'.2s'}">${k+1}</div></div>`;}).join('');
+  return `<div class="podium">${cols}</div>`;
+}
 function showPick(m){
   hide3d();
   const seats=m.seats.slice().sort((a,b)=>b.pts-a.pts);
-  const hi=seats[0].pts,lo=seats[seats.length-1].pts;
+  const st=m.standings||[];
   $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet">
     <h2>Room ${esc(m.code)}</h2>
-    <p style="margin:6px 0 10px">Dit spel is al bezig. Je stapt in door de plek over te nemen van de computerspeler die laatst staat. Je krijgt zijn kaarten, bod en punten.</p>
-    ${seats.map(x=>`<button class="btn alt pickseat" data-i="${x.i}" style="display:flex;align-items:center;gap:10px;width:100%;margin:6px 0;text-align:left"><span class="mav" style="background-image:url(assets/av${x.av}.jpg);flex:none"></span><span style="flex:1"><b>${esc(x.name)}</b><br><small>${x.pts} punten${hi!==lo&&x.pts===hi?' · koploper':hi!==lo&&x.pts===lo?' · staat achter':''}</small></span></button>`).join('')}
-    <div class="row"><button class="btn alt" id="pkLeave">Annuleren</button></div>
+    <p style="margin:6px 0 10px">Dit spel is al bezig${m.round?`: <b>ronde ${m.round} van ${m.rounds}</b>`:''}. Tussenstand:</p>
+    <div class="rank">${st.map((o,i)=>`<div><span>${i+1}. ${esc(o.name)}${o.human?'':' <small style="opacity:.6">(computer)</small>'}</span><span>${o.pts}</span></div>`).join('')}</div>
+    <p style="margin:10px 0 6px">Instappen kan door de plek over te nemen van de computerspeler die laatst staat (je krijgt zijn kaarten, bod en punten):</p>
+    ${seats.map(x=>`<button class="btn pickseat" data-i="${x.i}" style="display:flex;align-items:center;gap:10px;width:100%;margin:6px 0;text-align:left"><span class="mav" style="background-image:url(assets/av${x.av}.jpg);flex:none"></span><span style="flex:1"><b>${esc(x.name)}</b><br><small>${x.pts} punten</small></span><span>Instappen</span></button>`).join('')}
+    <div class="row"><button class="btn alt" id="pkLeave">Nee, bedankt</button></div>
   </div></div>`;
   document.querySelectorAll('.pickseat').forEach(b=>b.onclick=()=>mpSend({t:'join',code:m.code,tok:null,name:MPS.name,av:SETUP.av,take:+b.dataset.i}));
   $('#pkLeave').onclick=()=>{MP.picking=false;mpLeave();};
@@ -1530,6 +1641,10 @@ function mpMsg(m){
     const open=$('#chat')&&$('#chat').style.display==='flex';
     if(!open){MP.unread=(MP.unread||0)+1;toast((m.msg.sys?'':m.msg.from+': ')+m.msg.m,3000);badgeChat();}
     drawChat();
+  }else if(m.t==='taunt'){
+    showTaunt(m);
+  }else if(m.t==='tauntwait'){
+    toast('Even wachten…',1500);
   }else if(m.t==='nudged'){
     toast('Je port '+m.to+' aan');
   }else if(m.t==='err'){
@@ -1553,7 +1668,7 @@ function applyState(s){
   const same=prev&&prev.rid===s.rid;
   const rev=same&&prev.rev?prev.rev:{bid:null,moves:[],hist:[]};
   rev.hist=s.hist.map(h=>({cards:h.cards.map(t=>({p:R(t.p),c:t.c})),winner:R(h.winner)}));
-  G={mp:true,np,rounds:s.rounds,max:s.max,mid:s.mid,ri:s.ri,rid:s.rid,dealer:s.dealer<0?-1:R(s.dealer),dealer0:R(s.dealer0),n:s.n,players,
+  G={mp:true,me,np,rounds:s.rounds,max:s.max,mid:s.mid,ri:s.ri,rid:s.rid,dealer:s.dealer<0?-1:R(s.dealer),dealer0:R(s.dealer0),n:s.n,players,
     total:idx.map(i=>s.totals[U(i)]),log:s.log.map(l=>({n:l.n,idx:l.idx,rows:rows(l.rows)})),
     trump:s.trump,trumpCard:s.trumpCard,phase:s.phase,turn:R(s.turn),trick:s.trick.map(t=>({p:R(t.p),c:t.c})),
     bidOrder:s.bidOrder.map(R),bidIdx:s.bidIdx,winner:s.winner==null?null:R(s.winner),replay:s.replay,

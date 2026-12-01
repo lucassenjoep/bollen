@@ -95,6 +95,7 @@ const deck=()=>shuffle(E.cards());
 const sortHand=h=>h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.r-a.r);
 
 /* ---------- rooms ---------- */
+const TAUNTS=new Set(['lach_bol','lach_pom','lach_ooh','lach_bonk','scheld_konijn','scheld_genaaid','scheld_flikker','scheld_dag','juich_gefeliciteerd','juich_goed','juich_succes','juich_slag']);
 const rooms=new Map();
 const invTimes=new Map();
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -143,7 +144,7 @@ function snapshot(R,p){
     players:R.players.map((q,i)=>({name:q.name,av:q.av,human:q.human,acc:!!(q.human&&q.uid),on:q.human?(online(q)&&!q.away):true,bid:q.bid,tricks:q.tricks,cnt:q.hand.length})),
     hand:p.hand,rounds:R.rounds,max:R.max,mid:R.mid,ri:R.ri,n:R.n,dealer:R.dealer,dealer0:R.dealer0,
     turn:R.turn,trick:R.trick,winner:R.winner,trump:R.trump,trumpCard:R.trumpCard,bidOrder:R.bidOrder,bidIdx:R.bidIdx,
-    totals:R.totals,log:R.log,lastRows:R.lastRows,replay:R.replay,lastWon:R.lastWon,intro:R.intro,hist:R.hist,
+    totals:R.totals,carry:R.carry||null,log:R.log,lastRows:R.lastRows,replay:R.replay,lastWon:R.lastWon,intro:R.intro,hist:R.hist,
     left:R.dl?Math.max(0,R.dl-Date.now()):null,span:TURN_MS,
     ready:R.players.map(q=>!!q.ready)};
 }
@@ -171,7 +172,7 @@ function startGame(R){
   R.players=shuffle(ps);
   R.players.forEach(p=>{Object.assign(p,{hand:[],bid:null,tricks:0,ready:false,away:false,to:0});});
   const{rounds,max}=plan(np);
-  Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:Array(np).fill(0),log:[],trump:null,trumpCard:null,
+  Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:Array(np).fill(0),carry:null,log:[],trump:null,trumpCard:null,
     turn:0,trick:[],winner:null,bidOrder:[],bidIdx:0,replay:false,lastWon:-1,lastRows:null,hist:[],intro:null});
   startIntro(R);
 }
@@ -318,7 +319,7 @@ function endRound(R){
       R.recorded=true;
       try{
         ACC.recordGame({code:R.code,np:R.players.length,rounds:R.rounds.length,
-          players:R.players.map((p,i)=>({uid:p.human?p.uid:null,name:p.name,human:p.human,total:R.totals[i],bols:R.log.filter(l=>l.rows[i].bol).length}))});
+          players:R.players.map((p,i)=>({uid:p.human?p.uid:null,name:p.name,human:p.human,total:R.totals[i]-(R.carry?R.carry[i]:0),bols:R.log.filter(l=>l.rows[i].bol).length}))});
       }catch(e){console.error('recordGame mislukt',e);}
     }
   }
@@ -340,8 +341,19 @@ function nextRound(R){
   clearT(R);
   startRound(R,R.replay);
 }
-function toLobby(R){
+function restart(R,carry){
   clearT(R);R.recorded=false;
+  const prev=(R.totals||[]).slice();
+  const np=R.players.length;
+  R.players.forEach(p=>{Object.assign(p,{hand:[],bid:null,tricks:0,ready:false,to:0});});
+  const{rounds,max}=plan(np);
+  Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:carry?prev:Array(np).fill(0),carry:carry?prev:null,log:[],trump:null,trumpCard:null,
+    turn:0,trick:[],winner:null,bidOrder:[],bidIdx:0,replay:false,lastWon:-1,lastRows:null,hist:[],intro:null});
+  chatSys(R,carry?'Er wordt doorgespeeld: de punten tellen door.':'Rematch: nieuw spel met dezelfde spelers.');
+  startIntro(R);
+}
+function toLobby(R){
+  clearT(R);R.recorded=false;R.carry=null;
   R.phase='lobby';
   R.players=humans(R);
   R.players.forEach(p=>{p.hand=[];p.ready=false;});
@@ -371,7 +383,9 @@ function onMsg(ws,raw){
         const bots=allBots.filter(x=>(R.totals[x.i]||0)===lowest);
         const pick=bots.find(x=>x.i===m.take);
         if(!pick){
-          send(ws,{t:'pick',code:R.code,seats:bots.map(x=>({i:x.i,name:x.q.name,av:x.q.av,pts:R.totals[x.i]}))});
+          send(ws,{t:'pick',code:R.code,round:R.ri+1,rounds:R.rounds.length,n:R.n,phase:R.phase,
+            standings:R.players.map((q,i)=>({name:q.name,av:q.av,human:q.human,pts:R.totals[i]||0})).sort((a,b)=>b.pts-a.pts),
+            seats:bots.map(x=>({i:x.i,name:x.q.name,av:x.q.av,pts:R.totals[x.i]}))});
           return;
         }
         p=pick.q;p.oldName=p.name;
@@ -429,8 +443,17 @@ function onMsg(ws,raw){
       if(R.phase==='summary'){p.ready=true;nextRound(R);} // één klik is genoeg
       break;
     case 'again':
-      if(R.phase==='end'&&p.tok===R.hostTok)toLobby(R);
+      if(R.phase==='end'&&p.tok===R.hostTok){if(m.mode==='rematch')restart(R,false);else if(m.mode==='continue')restart(R,true);else toLobby(R);}
       break;
+    case 'taunt':{
+      const i=R.players.indexOf(p);if(i<0||R.phase==='lobby')break;
+      const now=Date.now();if(p.lastTaunt&&now-p.lastTaunt<10000){send(ws,{t:'tauntwait',ms:10000-(now-p.lastTaunt)});break;}
+      const id=String(m.id||'');if(!TAUNTS.has(id))break;
+      const to=m.to===-1?-1:Number.isInteger(m.to)&&m.to>=0&&m.to<R.players.length&&m.to!==i?m.to:null;if(to==null)break;
+      if(id==='lach_bol'&&(to<0||!R.log.some(l=>l.rows[to]&&l.rows[to].bol)))break;
+      p.lastTaunt=now;
+      for(const q of R.players)if(q.human&&online(q))send(q.ws,{t:'taunt',from:i,to,id});
+      break;}
     case 'nudge':{
       if(R.phase!=='bid'&&R.phase!=='play')break;
       const tgt=R.players[R.turn];
