@@ -11,6 +11,8 @@ export const PERSISTENT=DIR==='/data'||!!process.env.DATA_DIR;
 const db=new DatabaseSync(path.join(DIR,'bollen.db'));
 db.exec(`
 PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,uid INTEGER NOT NULL,sub TEXT NOT NULL,created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,av INTEGER DEFAULT 7,created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS logins(hash TEXT PRIMARY KEY,email TEXT NOT NULL,exp INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid INTEGER NOT NULL,created INTEGER NOT NULL);
@@ -152,3 +154,34 @@ export async function loginGoogle(credential){
   return{sess,user:userOut(u)};
 }
 export const MAIL_ON=()=>!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+
+/* ---------- Push-meldingen ---------- */
+import * as webpush from 'web-push';
+function vapid(){
+  const g=k=>db.prepare('SELECT v FROM settings WHERE k=?').get(k);
+  let pub=g('vapid_pub'),priv=g('vapid_priv');
+  if(!pub||!priv){const k=webpush.generateVAPIDKeys();db.prepare('INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)').run('vapid_pub',k.publicKey);db.prepare('INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)').run('vapid_priv',k.privateKey);return k;}
+  return{publicKey:pub.v,privateKey:priv.v};
+}
+const VAPID=vapid();
+webpush.setVapidDetails('mailto:'+(process.env.MAIL_FROM_ADDR||'joep.lucassen@gmail.com'),VAPID.publicKey,VAPID.privateKey);
+export const pushKey=()=>VAPID.publicKey;
+export function pushSave(uid,sub){
+  if(!sub||typeof sub.endpoint!=='string'||sub.endpoint.length>600||!sub.keys)return false;
+  db.prepare('INSERT OR REPLACE INTO push_subs(endpoint,uid,sub,created) VALUES(?,?,?,?)').run(sub.endpoint,uid,JSON.stringify(sub),Date.now());return true;
+}
+export function pushRemove(uid,endpoint){db.prepare('DELETE FROM push_subs WHERE endpoint=? AND uid=?').run(String(endpoint||''),uid);}
+export const pushOn=uid=>!!db.prepare('SELECT 1 FROM push_subs WHERE uid=? LIMIT 1').get(uid);
+export function pushUsers(exceptUid){
+  return db.prepare('SELECT u.id,u.name,u.av FROM users u WHERE u.id!=? AND EXISTS(SELECT 1 FROM push_subs p WHERE p.uid=u.id) ORDER BY u.name COLLATE NOCASE').all(exceptUid||0);
+}
+export async function pushSend(uids,payload){
+  let sent=0;const body=JSON.stringify(payload);
+  for(const uid of uids){
+    for(const r of db.prepare('SELECT endpoint,sub FROM push_subs WHERE uid=?').all(uid)){
+      try{await webpush.sendNotification(JSON.parse(r.sub),body,{TTL:600,urgency:'high'});sent++;}
+      catch(e){if(e.statusCode===404||e.statusCode===410)db.prepare('DELETE FROM push_subs WHERE endpoint=?').run(r.endpoint);}
+    }
+  }
+  return sent;
+}

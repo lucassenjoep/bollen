@@ -1636,12 +1636,14 @@ function showLobby(){
   const m=MP&&MP.lobby;if(!m)return;
   const ae=document.activeElement;
   if(ae&&ae.id==='lbName'&&$('#lobbySheet'))return; // niet storen tijdens typen
+  if(MP.inviting)return;
   const n=m.players.length,bots=Math.max(0,m.total-n);
   const share=!!navigator.share;
   $('#overlay').innerHTML=`<div class="ov keep"><div class="sheet" id="lobbySheet">
     <h2>Room <span class="code">${m.code}</span></h2>
     <p style="margin:6px 0 10px">Stuur de link naar je vrienden. Ze doen direct mee, een account is niet nodig.</p>
     <div class="row" style="margin-top:0"><button class="btn" id="invWa">WhatsApp</button>${share?'<button class="btn alt" id="invShare">Delen…</button>':''}<button class="btn alt" id="invCopy">Kopieer link</button></div>
+    ${ACC.user?'<div class="row" style="margin-top:6px"><button class="btn alt" id="invPush">Nodig spelers uit met een melding</button></div>':''}
     <div class="cap" style="margin:16px 0 4px">Aan tafel (${n})</div>
     ${m.players.map((p,i)=>`<div class="lobbyp${p.on?'':' offl'}"><div class="mav" style="background-image:url(assets/av${p.av}.jpg)"></div><span>${esc(p.name)}${i===m.me?' (jij)':''}</span>${p.host?'<small>host</small>':''}${p.on?'':'<small>offline</small>'}</div>`).join('')}
     <div class="cap" style="margin:14px 0 4px">Jouw naam en personage</div>
@@ -1657,6 +1659,7 @@ function showLobby(){
   const link=shareLink(m.code),txt=shareText(m.code);
   $('#invWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
   const sh=$('#invShare');if(sh)sh.onclick=()=>navigator.share({title:'Bollen',text:'Kom Bollen met me spelen!',url:link}).catch(()=>{});
+  const ip=$('#invPush');if(ip)ip.onclick=showInvite;
   $('#invCopy').onclick=()=>{
     const done=()=>toast('Link gekopieerd');
     if(navigator.clipboard)navigator.clipboard.writeText(link).then(done,()=>prompt('Kopieer deze link',link));
@@ -1723,12 +1726,52 @@ function showLogin(back){
     google.accounts.id.renderButton($('#gbtn'),{theme:'filled_black',size:'large',text:'signin_with',shape:'pill',locale:'nl',width:260});
   }).catch(()=>msg('Kon Google niet laden. Controleer je verbinding.'));
 }
+
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&(!IOS||STANDALONE);
+const b64u=t=>{const p='='.repeat((4-t.length%4)%4),b=(t+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b);return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));};
+async function pushSub(){try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription();}catch(e){return null;}}
+async function pushEnable(){
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted')throw new Error('Meldingen zijn geblokkeerd. Zet ze aan in de instellingen van je browser of telefoon.');
+  const reg=await navigator.serviceWorker.ready;
+  const k=await accApi('/api/push/key');
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.key)});
+  await accApi('/api/push/sub',{method:'POST',body:JSON.stringify({sub:sub.toJSON()})});
+}
+async function pushDisable(){const sub=await pushSub();if(sub){try{await accApi('/api/push/sub',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})});}catch(e){}await sub.unsubscribe();}}
+async function showInvite(){
+  if(!MP||!MP.lobby)return;
+  MP.inviting=true;
+  const code=MP.lobby.code,ov=$('#overlay');
+  const close=()=>{MP.inviting=false;showLobby();};
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Nodig spelers uit</h2><div id="ivBody" style="margin-top:10px;font-size:14px">Laden…</div>
+    <div class="row" style="margin-top:14px"><button class="btn alt" id="ivBack">Terug</button></div></div></div>`;
+  $('#ivBack').onclick=close;
+  try{
+    const j=await accApi('/api/push/users');
+    if(!j.users.length){$('#ivBody').innerHTML='Nog niemand heeft meldingen aan. Spelers zetten ze aan onder hun account (Inloggen → Meldingen).';return;}
+    $('#ivBody').innerHTML=`<p style="margin-bottom:8px">Kies wie een melding krijgt met een link naar deze room.</p>
+      <div style="max-height:44vh;overflow:auto">${j.users.map(u=>`<label class="lobbyp" style="cursor:pointer"><input type="checkbox" class="ivc" value="${u.id}" style="width:20px;height:20px;margin-right:10px"><div class="mav" style="background-image:url(assets/av${u.av}.jpg)"></div><span>${esc(u.name)}</span></label>`).join('')}</div>
+      <div class="row"><button class="btn" id="ivSend">Verstuur melding</button><button class="btn alt" id="ivAll">Iedereen (${j.users.length})</button></div>`;
+    const go=async all=>{
+      const uids=[...document.querySelectorAll('.ivc:checked')].map(x=>+x.value);
+      if(!all&&!uids.length){toast('Kies minstens één speler');return;}
+      try{const r=await accApi('/api/invite',{method:'POST',body:JSON.stringify({code,all,uids})});toast(r.users?`Uitnodiging verstuurd naar ${r.users} ${r.users===1?'speler':'spelers'}`:'Deze spelers zijn al uitgenodigd');close();}
+      catch(e){toast(e.message);}
+    };
+    $('#ivSend').onclick=()=>go(false);$('#ivAll').onclick=()=>go(true);
+  }catch(e){$('#ivBody').textContent=e.message||'Kon de lijst niet laden.';}
+}
 async function showAccount(back){
   const ov=$('#overlay');
   if(!ACC.user){showLogin(back);return;}
   ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Mijn account</h2><p style="font-size:13px;margin:4px 0 10px;opacity:.8">${esc(ACC.user.email)}</p>
     <div class="cap" style="margin:8px 0 6px">Naam in het spel</div>
     <div style="display:flex;gap:8px"><input class="inp" id="acName" maxlength="14" value="${esc(ACC.user.name)}" autocomplete="off"><button class="btn alt" id="acSave" style="flex:none;min-width:90px">Bewaar</button></div>
+    <div class="cap" style="margin:14px 0 6px">Meldingen</div>
+    <div id="acPush" style="font-size:14px"></div>
     <div id="acStats" style="margin-top:14px;font-size:14px">Laden…</div>
     <div class="row" style="margin-top:14px"><button class="btn alt" id="acOut">Uitloggen</button></div>
     <div class="row" style="margin-top:4px"><button class="btn" id="acBack">Terug</button></div></div></div>`;
@@ -1736,6 +1779,14 @@ async function showAccount(back){
   $('#acBack').onclick=goBack;
   $('#acSave').onclick=async()=>{try{const j=await accApi('/api/me',{method:'POST',body:JSON.stringify({name:$('#acName').value,av:SETUP.av})});ACC.user=j.user;MPS.name=j.user.name;lsSet('bollen-naam',MPS.name);toast('Bewaard');}catch(e){toast(e.message);}};
   $('#acOut').onclick=async()=>{try{await accApi('/api/logout',{method:'POST'});}catch(e){}ACC.sess='';ACC.user=null;lsDel('bollen-sess');toast('Uitgelogd');goBack();};
+  const drawPush=async()=>{
+    const el=$('#acPush');if(!el)return;
+    if(!pushOK()){el.innerHTML=IOS&&!STANDALONE?'Op de iPhone werken meldingen alleen als de app op je beginscherm staat (Deel → Zet op beginscherm).':'Meldingen worden op dit apparaat niet ondersteund.';return;}
+    const on=!!(await pushSub())&&Notification.permission==='granted';
+    el.innerHTML=`<div style="display:flex;gap:10px;align-items:center"><span style="flex:1">${on?'Aan op dit apparaat: je krijgt een melding als een vriend je uitnodigt voor een spel.':'Krijg een melding als een vriend je uitnodigt voor een spel.'}</span><button class="btn alt" id="pushTg" style="flex:none;min-width:90px;font-size:14px">${on?'Uitzetten':'Aanzetten'}</button></div>`;
+    $('#pushTg').onclick=async()=>{try{if(on)await pushDisable();else await pushEnable();}catch(e){toast(e.message||'Mislukt',4000);}drawPush();};
+  };
+  drawPush();
   try{
     const j=await accApi('/api/me');const st=j.stats||{};
     const rows=(st.recent||[]).map(r=>`<tr><td>${new Date(r.ended).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}</td><td>${r.rank}e van ${r.np}</td><td style="text-align:right">${r.total} pt</td><td style="opacity:.75">${esc(r.others||'')}</td></tr>`).join('');

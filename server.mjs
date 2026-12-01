@@ -96,6 +96,7 @@ const sortHand=h=>h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.r-a.r);
 
 /* ---------- rooms ---------- */
 const rooms=new Map();
+const invTimes=new Map();
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function newCode(){
   for(;;){
@@ -521,6 +522,25 @@ async function api(req,res,u){
     if(u==='/api/me'&&req.method==='GET')return me?jsonOut(res,200,{user:me,stats:ACC.myStats(me.id)}):jsonOut(res,401,{err:'Niet ingelogd.'});
     if(u==='/api/me'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return jsonOut(res,200,{user:ACC.updateProfile(me.id,b)});}
     if(u==='/api/logout'&&req.method==='POST'){ACC.logout(bearer(req));return jsonOut(res,200,{ok:true});}
+    if(u==='/api/push/key'&&req.method==='GET')return jsonOut(res,200,{key:ACC.pushKey()});
+    if(u==='/api/push/sub'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return ACC.pushSave(me.id,b.sub)?jsonOut(res,200,{ok:true}):jsonOut(res,400,{err:'Ongeldige aanmelding.'});}
+    if(u==='/api/push/sub'&&req.method==='DELETE'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);ACC.pushRemove(me.id,b.endpoint);return jsonOut(res,200,{ok:true});}
+    if(u==='/api/push/users'&&req.method==='GET'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});return jsonOut(res,200,{users:ACC.pushUsers(me.id)});}
+    if(u==='/api/invite'&&req.method==='POST'){
+      if(!me)return jsonOut(res,401,{err:'Log eerst in om uit te nodigen.'});
+      const b=await readJson(req);const R=rooms.get(String(b.code||'').toUpperCase().trim());
+      if(!R||!R.players.some(p=>p.human&&p.uid===me.id))return jsonOut(res,403,{err:'Je zit niet in deze room.'});
+      if(R.phase!=='lobby')return jsonOut(res,400,{err:'Het spel is al gestart.'});
+      const now=Date.now();if(invTimes.get(me.id)&&now-invTimes.get(me.id)<15000)return jsonOut(res,429,{err:'Even wachten voor je opnieuw uitnodigt.'});
+      const all=ACC.pushUsers(me.id).map(x=>x.id);
+      let ids=b.all?all:(Array.isArray(b.uids)?b.uids.map(Number).filter(x=>all.includes(x)):[]);
+      R.invited=R.invited||new Set();
+      ids=ids.filter(x=>!R.invited.has(x)&&!R.players.some(p=>p.human&&p.uid===x)).slice(0,30);
+      if(!ids.length)return jsonOut(res,200,{sent:0,users:0});
+      ids.forEach(x=>R.invited.add(x));invTimes.set(me.id,now);
+      const sent=await ACC.pushSend(ids,{title:'Bollen',body:me.name+' nodigt je uit voor een spel Bollen',url:'/?room='+R.code,tag:'room-'+R.code});
+      return jsonOut(res,200,{sent,users:ids.length});
+    }
     return jsonOut(res,404,{err:'onbekend'});
   }catch(e){console.error('api',e);return jsonOut(res,500,{err:'Er ging iets mis op de server.'});}
 }
