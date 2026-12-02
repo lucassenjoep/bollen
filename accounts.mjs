@@ -11,6 +11,8 @@ export const PERSISTENT=DIR==='/data'||!!process.env.DATA_DIR;
 const db=new DatabaseSync(path.join(DIR,'bollen.db'));
 db.exec(`
 PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS sp_games(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,level TEXT NOT NULL,np INTEGER NOT NULL,total INTEGER NOT NULL,ended INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sp_lv ON sp_games(level,uid);
 CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL,kind TEXT NOT NULL,n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,kind));
 CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,first INTEGER NOT NULL,last INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
@@ -208,4 +210,23 @@ export function stats(){
     mp_games:{today:c('SELECT COUNT(*) c FROM games WHERE ended>=?',now-864e5),week:c('SELECT COUNT(*) c FROM games WHERE ended>=?',now-7*864e5),total:c('SELECT COUNT(*) c FROM games')},
     devices:{total:c('SELECT COUNT(*) c FROM devices'),week:c('SELECT COUNT(*) c FROM devices WHERE last>=?',now-7*864e5),today:c('SELECT COUNT(*) c FROM devices WHERE last>=?',now-864e5)},
     accounts:{total:c('SELECT COUNT(*) c FROM users'),loggedin:c('SELECT COUNT(DISTINCT uid) c FROM sessions')}};
+}
+
+/* ---------- single player ranglijst (alleen ingelogde spelers) ---------- */
+const SP_LEVELS=new Set(['amateur','gevorderd','expert']);
+export function spBoard(level,uid){
+  if(!SP_LEVELS.has(level))level='gevorderd';
+  const rows=db.prepare(`SELECT u.id,u.name,COUNT(*) games,ROUND(AVG(s.total),1) avg,MAX(s.total) best
+    FROM sp_games s JOIN users u ON u.id=s.uid WHERE s.level=? GROUP BY u.id`).all(level);
+  const ranked=rows.filter(r=>r.games>=MIN_GAMES).sort((x,y)=>y.avg-x.avg||y.games-x.games||y.best-x.best);
+  ranked.forEach((r,i)=>r.rank=i+1);
+  const mine=rows.find(r=>r.id===uid)||null;
+  return{level,min:MIN_GAMES,ranked:ranked.slice(0,50),me:mine?{rank:mine.rank||null,games:mine.games,avg:mine.avg,best:mine.best}:null};
+}
+export function spRecord(uid,level,np,total){
+  if(!SP_LEVELS.has(level)||!Number.isInteger(np)||np<2||np>6||!Number.isInteger(total)||total<-200||total>400)return null;
+  const before=spBoard(level,uid).me;
+  db.prepare('INSERT INTO sp_games(uid,level,np,total,ended) VALUES(?,?,?,?,?)').run(uid,level,np,total,Date.now());
+  const after=spBoard(level,uid).me;
+  return{level,total,before:before&&before.rank||null,after};
 }

@@ -553,6 +553,8 @@ async function api(req,res,u){
     if(u==='/api/config'&&req.method==='GET')return jsonOut(res,200,{google:ACC.GOOGLE_ID||null,mail:ACC.MAIL_ON()||process.env.DEV_LOGIN==='1'});
     if(u==='/api/leaderboard'&&req.method==='GET')return jsonOut(res,200,ACC.leaderboard());
     const me=ACC.userBySession(bearer(req));
+    if(u==='/api/sp/board'&&req.method==='GET'){const lv=new URL(req.url,'http://x').searchParams.get('level');return jsonOut(res,200,ACC.spBoard(lv,me?me.id:null));}
+    if(u==='/api/sp/record'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);const r=ACC.spRecord(me.id,b.level,b.np,b.total);return r?jsonOut(res,200,r):jsonOut(res,400,{err:'Ongeldig spel.'});}
     if(u==='/api/me'&&req.method==='GET')return me?jsonOut(res,200,{user:me,stats:ACC.myStats(me.id)}):jsonOut(res,401,{err:'Niet ingelogd.'});
     if(u==='/api/me'&&req.method==='POST'){if(!me)return jsonOut(res,401,{err:'Niet ingelogd.'});const b=await readJson(req);return jsonOut(res,200,{user:ACC.updateProfile(me.id,b)});}
     if(u==='/api/logout'&&req.method==='POST'){ACC.logout(bearer(req));return jsonOut(res,200,{ok:true});}

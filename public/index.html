@@ -702,6 +702,30 @@ function assignAv(names,human){
 }
 function track(k){if(!window.BOLLEN_MP)return;try{let d=localStorage.getItem('bollen-dev');if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('bollen-dev',d);}
   fetch('/api/hit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,dev:d}),keepalive:true}).catch(()=>{});}catch(e){}}
+function spRecordGame(){
+  G.spRes=null;
+  if(!window.BOLLEN_MP||!ACC.user)return;
+  const g=G;
+  accApi('/api/sp/record',{method:'POST',body:JSON.stringify({level:LEVEL,np:g.np,total:g.total[0]})}).then(r=>{g.spRes=r;spCardFill();}).catch(()=>{});
+}
+function spCardHTML(){
+  if(!window.BOLLEN_MP||G.mp)return '';
+  const lv={amateur:'Amateur',gevorderd:'Gevorderd',expert:'Expert'}[LEVEL]||LEVEL;
+  if(!ACC.user)return `<div style="padding:12px 14px;border-radius:14px;border:1px dashed #cdb58a;background:#00000033;margin:10px 0"><b>Zet je score op de ranglijst</b><div style="font-size:13px;opacity:.8;margin:4px 0 10px">Log in met Google en dit spel (${G.total[0]} punten) telt mee voor de single player ranglijst.</div><button class="btn" id="spLogin">Inloggen met Google</button></div>`;
+  const r=G.spRes;
+  if(!r)return `<div style="padding:12px 14px;border-radius:14px;border:1px solid #e3b65f;background:#00000033;margin:10px 0;font-size:13px">Ranglijst bijwerken…</div>`;
+  const a=r.after;let t;
+  if(a&&a.rank){const up=r.before&&r.before>a.rank?`<span style="display:block;font-size:14px;color:#7fe0a0;font-weight:800">${r.before-a.rank} ${r.before-a.rank===1?'plek':'plekken'} omhoog</span>`:(r.before&&r.before<a.rank?`<span style="display:block;font-size:14px;opacity:.8">${a.rank-r.before} omlaag</span>`:'');
+    t=`<div style="font-size:12px;opacity:.7;font-weight:700">Ranglijst · Single player · ${lv}</div><div style="font-family:var(--display);font-size:26px;color:#e3b65f">Nu plek ${a.rank}${up}</div><div style="font-size:13px;opacity:.85;margin:2px 0 8px">Dit spel: ${r.total} punten · gemiddelde ${String(a.avg).replace('.',',')} over ${a.games} spellen</div>`;}
+  else t=`<div style="font-size:12px;opacity:.7;font-weight:700">Ranglijst · Single player · ${lv}</div><div style="font-size:18px;color:#e3b65f;font-weight:800;margin:2px 0">Nog ${3-(a?a.games:0)} spel${3-(a?a.games:0)===1?'':'len'} tot je op de lijst staat</div><div style="font-size:13px;opacity:.85;margin-bottom:8px">Dit spel: ${r.total} punten</div>`;
+  return `<div style="padding:12px 14px;border-radius:14px;border:1px solid #e3b65f;background:#00000033;margin:10px 0">${t}<button class="btn alt" id="spBoard">Bekijk ranglijst</button></div>`;
+}
+function spCardFill(){
+  const el=$('#spcard');if(!el||!G||G.phase!=='end')return;
+  el.innerHTML=spCardHTML();
+  const l=$('#spLogin');if(l)l.onclick=()=>showLogin(()=>renderOverlay());
+  const b=$('#spBoard');if(b)b.onclick=()=>showBoard(()=>{renderOverlay();},'sp');
+}
 function newGame(np){
   track('sp_start');
   const names=['Jij',...shuffle(POOL.slice()).slice(0,np-1)];
@@ -923,7 +947,7 @@ function endRound(){
   G.log.push({n:G.n,rows,idx:G.ri});
   if(rows[0].bol)snd.miss();else snd.hit();
   G.phase=G.ri>=G.rounds.length-1?'end':'summary';
-  if(G.phase==='end')track('sp_end');
+  if(G.phase==='end'){track('sp_end');spRecordGame();}
   render();
 }
 
@@ -1415,7 +1439,9 @@ function renderOverlay(){
       const win=order[0].name==='Jij'?'Je wint!':order[0].name+' wint!';
       body=`<h2 style="text-align:center">🏆 ${esc(win)}</h2>${podiumHTML(order).replace('class="podium"','class="podium" data-k="'+key+'"')}
       ${order.length>3?`<div class="rank">${order.slice(3).map((o,i)=>`<div><span>${i+4}. ${esc(o.name)} <small style="font-weight:600;opacity:.7">${o.b} bol${o.b===1?'':'len'}</small></span><span>${o.t}</span></div>`).join('')}</div>`:''}
+      ${G.mp?'':'<div id="spcard"></div>'}
       <div class="row">${G.mp?(G.host?'<button class="btn" id="rem">Rematch</button><button class="btn" id="cont">Speel door</button>':'<button class="btn" disabled>Wachten op de host…</button>'):'<button class="btn" id="again">Nieuw spel</button>'}<button class="btn alt" id="showAll">Scorekaart</button>${G.mp?(G.host?'<button class="btn alt" id="again">Naar lobby</button>':'')+'<button class="btn alt" id="leave">Verlaten</button>':''}</div>`;
+      setTimeout(spCardFill,0);
       setTimeout(()=>{snd.unlock();try{FX.tada();}catch(e){}confetti(160,true);setTimeout(()=>confetti(120,true),1200);},300);
     }else{
       body=`<h2>Ronde ${G.ri+1} klaar</h2>${tableHTML(G.log.slice(-3))}
@@ -2038,11 +2064,16 @@ async function showAccount(back){
       <table style="width:100%;margin-top:8px;font-size:13px;border-collapse:collapse">${rows}</table>`:'Nog geen multiplayer-spellen gespeeld. Speel een spel met minstens twee mensen om je statistieken te zien.';
   }catch(e){$('#acStats').textContent='';}
 }
-async function showBoard(back){
+async function showBoard(back,tab){
+  tab=tab||'mp';
   const ov=$('#overlay');
-  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Ranglijst</h2><div id="bd" style="margin-top:10px;font-size:14px">Laden…</div>
+  ov.innerHTML=`<div class="ov keep"><div class="sheet"><h2>Ranglijst</h2>
+    <div class="seg" style="margin:8px 0"><button class="segbtn${tab==='mp'?' on':''}" id="tbMp" style="font-size:15px">Multiplayer</button><button class="segbtn${tab==='sp'?' on':''}" id="tbSp" style="font-size:15px">Single player</button></div>
+    <div id="bd" style="margin-top:10px;font-size:14px">Laden…</div>
     <div class="row" style="margin-top:14px"><button class="btn" id="bdBack">Terug</button></div></div></div>`;
   $('#bdBack').onclick=()=>back?back():showStart();
+  $('#tbMp').onclick=()=>showBoard(back,'mp');$('#tbSp').onclick=()=>showBoard(back,'sp');
+  if(tab==='sp')return showBoardSp(back);
   try{
     const j=await accApi('/api/leaderboard');
     const me=ACC.user?ACC.user.id:null;
@@ -2055,6 +2086,26 @@ async function showBoard(back){
     if(!j.persistent)h+='<p style="font-size:12px;color:#e9a37a">Let op: scores worden op dit moment nog niet permanent bewaard.</p>';
     $('#bd').innerHTML=h;
   }catch(e){$('#bd').textContent='Kon de ranglijst niet laden.';}
+}
+let SPLV=null;
+async function showBoardSp(back){
+  const bd=$('#bd');
+  if(!ACC.user){
+    bd.innerHTML=`<div style="padding:14px;border-radius:14px;border:1px solid #e3b65f;background:#00000033;text-align:center"><b style="font-size:16px">Doe mee met de ranglijst</b><div style="font-size:13px;opacity:.85;margin:6px 0 12px;line-height:1.4">Je single player spellen tellen alleen mee als je bent ingelogd. Zonder account kun je wel gewoon spelen.</div><button class="btn" id="spLogin2">Inloggen met Google</button></div>`;
+    $('#spLogin2').onclick=()=>showLogin(()=>showBoard(back,'sp'));return;
+  }
+  const lv=SPLV||LEVEL;SPLV=lv;
+  try{
+    const j=await accApi('/api/sp/board?level='+lv);
+    const me=ACC.user.id,f=n=>String(n).replace('.',',');
+    const chips=[['amateur','Amateur'],['gevorderd','Gevorderd'],['expert','Expert']].map(([k,t])=>`<button class="segbtn${k===lv?' on':''}" data-sl="${k}" style="font-size:14px">${t}</button>`).join('');
+    const row=r=>`<tr${r.id===me?' style="font-weight:700;color:#ffd98a"':''}><td>${r.rank}.</td><td>${r.id===me?'Jij':esc(r.name)}</td><td style="text-align:right">${r.games}</td><td style="text-align:right;font-weight:800">${f(r.avg)}</td><td style="text-align:right">${r.best}</td></tr>`;
+    let h=`<div class="seg" style="margin-bottom:8px">${chips}</div><div style="font-size:12px;opacity:.75;margin-bottom:8px">Gemiddelde score per spel, minimaal ${j.min} spellen. Alleen ingelogde spelers doen mee.</div>`;
+    h+=j.ranked.length?`<table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:12px"><td></td><td>Speler</td><td style="text-align:right">Spellen</td><td style="text-align:right">Gem.</td><td style="text-align:right">Beste</td></tr>${j.ranked.map(row).join('')}</table>`:`<p>Nog niemand heeft ${j.min} spellen op dit niveau gespeeld.</p>`;
+    if(j.me)h+=`<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#e3b65f;color:#2a1a0a;font-weight:800;display:flex;justify-content:space-between"><span>${j.me.rank?'Jouw plek: '+j.me.rank:'Nog '+(j.min-j.me.games)+' spel(len) te gaan'}</span><span style="font-weight:600">gem. ${f(j.me.avg)} · ${j.me.games} spellen</span></div>`;
+    bd.innerHTML=h;
+    bd.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{SPLV=b.dataset.sl;showBoardSp(back);});
+  }catch(e){bd.textContent='Kon de ranglijst niet laden.';}
 }
 if('serviceWorker' in navigator&&window.BOLLEN_MP)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 function showStart(){
