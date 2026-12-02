@@ -548,6 +548,8 @@ async function api(req,res,u){
   try{
     if(u==='/api/login/request'&&req.method==='POST'){const b=await readJson(req);const r=await ACC.requestLogin(b.email,ip);return jsonOut(res,r.status,r.body);}
     if(u==='/api/login/verify'&&req.method==='POST'){const b=await readJson(req);const r=ACC.verifyLogin(b.token);return r?jsonOut(res,200,r):jsonOut(res,400,{err:'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.'});}
+    if(u==='/api/hit'&&req.method==='POST'){const b=await readJson(req);ACC.hit(b.kind,b.dev);return jsonOut(res,200,{ok:1});}
+    if(u==='/api/stats'&&req.method==='GET')return jsonOut(res,200,ACC.stats());
     if(u==='/api/config'&&req.method==='GET')return jsonOut(res,200,{google:ACC.GOOGLE_ID||null,mail:ACC.MAIL_ON()||process.env.DEV_LOGIN==='1'});
     if(u==='/api/leaderboard'&&req.method==='GET')return jsonOut(res,200,ACC.leaderboard());
     const me=ACC.userBySession(bearer(req));
@@ -596,6 +598,7 @@ const server=http.createServer((req,res)=>{
   let u=decodeURIComponent((req.url||'/').split('?')[0]);
   if(u.startsWith('/api/')){api(req,res,u);return;}
   if(u==='/auth/google'&&req.method==='POST'){googleReturn(req,res);return;}
+  if(u==='/stats'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(`<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bollen · tellers</title><style>body{font:16px system-ui;background:#1b140d;color:#fff7e4;max-width:520px;margin:0 auto;padding:20px}h1{color:#e3b65f}table{width:100%;border-collapse:collapse;margin:8px 0 22px}td,th{padding:8px 6px;text-align:right;border-bottom:1px solid #ffffff22}td:first-child,th:first-child{text-align:left}th{color:#cdb58a;font-size:13px}</style><h1>Bollen · tellers</h1><div id=o>Laden…</div><script>fetch('/api/stats').then(r=>r.json()).then(s=>{const row=(n,x)=>'<tr><td>'+n+'</td><td>'+x.today+'</td><td>'+x.week+'</td><td>'+x.total+'</td></tr>';o.innerHTML='<table><tr><th></th><th>24 uur</th><th>7 dagen</th><th>totaal</th></tr>'+row('App geopend',s.open)+row('Unieke apparaten',s.devices)+row('Single player gestart',s.sp_start)+row('Single player uitgespeeld',s.sp_end)+row('Multiplayer uitgespeeld',s.mp_games)+'</table><table><tr><td>Accounts</td><td>'+s.accounts.total+'</td></tr><tr><td>Waarvan ingelogd</td><td>'+s.accounts.loggedin+'</td></tr></table>'})</script></html>`);return;}
   if(u==='/healthz'){res.end('ok');return;}
   if(u==='/privacy'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bollen – privacy</title><body style="font:16px/1.5 system-ui;max-width:640px;margin:2em auto;padding:0 1em"><h1>Privacy</h1><p>Bollen is een hobbyproject van Joep Lucassen. Als je inlogt met Google bewaren we alleen je e-mailadres en naam, om je account, je naam in spellen en het leaderboard te tonen. Daarnaast bewaren we de uitslagen van spellen met meerdere spelers.</p><p>We gebruiken geen advertenties of tracking en delen je gegevens met niemand. Wil je je account en gegevens laten verwijderen? Mail joep.lucassen@gmail.com.</p><p><a href="/">Terug naar het spel</a></p></body></html>');return;}
   if(u==='/'||u==='')u='/index.html';

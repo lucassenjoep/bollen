@@ -11,6 +11,8 @@ export const PERSISTENT=DIR==='/data'||!!process.env.DATA_DIR;
 const db=new DatabaseSync(path.join(DIR,'bollen.db'));
 db.exec(`
 PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL,kind TEXT NOT NULL,n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,kind));
+CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,first INTEGER NOT NULL,last INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,uid INTEGER NOT NULL,sub TEXT NOT NULL,created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,av INTEGER DEFAULT 7,created INTEGER NOT NULL);
@@ -184,4 +186,26 @@ export async function pushSend(uids,payload){
     }
   }
   return sent;
+}
+
+/* ---------- tellers (anoniem: alleen aantallen en een willekeurig apparaat-id) ---------- */
+const KINDS=new Set(['open','sp_start','sp_end']);
+export function hit(kind,dev){
+  if(!KINDS.has(kind))return false;
+  const day=new Date().toISOString().slice(0,10);
+  db.prepare('INSERT INTO events(day,kind,n) VALUES(?,?,1) ON CONFLICT(day,kind) DO UPDATE SET n=n+1').run(day,kind);
+  dev=String(dev||'').replace(/[^a-z0-9]/gi,'').slice(0,32);
+  if(dev.length>=8){const now=Date.now();db.prepare('INSERT INTO devices(id,first,last) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET last=excluded.last').run(dev,now,now);}
+  return true;
+}
+export function stats(){
+  const day=new Date().toISOString().slice(0,10),wk=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
+  const ev=k=>({today:db.prepare('SELECT COALESCE(SUM(n),0) c FROM events WHERE kind=? AND day=?').get(k,day).c,
+    week:db.prepare('SELECT COALESCE(SUM(n),0) c FROM events WHERE kind=? AND day>=?').get(k,wk).c,
+    total:db.prepare('SELECT COALESCE(SUM(n),0) c FROM events WHERE kind=?').get(k).c});
+  const c=(q,...a)=>db.prepare(q).get(...a).c,now=Date.now();
+  return{open:ev('open'),sp_start:ev('sp_start'),sp_end:ev('sp_end'),
+    mp_games:{today:c('SELECT COUNT(*) c FROM games WHERE ended>=?',now-864e5),week:c('SELECT COUNT(*) c FROM games WHERE ended>=?',now-7*864e5),total:c('SELECT COUNT(*) c FROM games')},
+    devices:{total:c('SELECT COUNT(*) c FROM devices'),week:c('SELECT COUNT(*) c FROM devices WHERE last>=?',now-7*864e5),today:c('SELECT COUNT(*) c FROM devices WHERE last>=?',now-864e5)},
+    accounts:{total:c('SELECT COUNT(*) c FROM users'),loggedin:c('SELECT COUNT(DISTINCT uid) c FROM sessions')}};
 }

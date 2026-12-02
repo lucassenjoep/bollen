@@ -686,7 +686,10 @@ function assignAv(names,human){
   });
   return out;
 }
+function track(k){if(!window.BOLLEN_MP)return;try{let d=localStorage.getItem('bollen-dev');if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('bollen-dev',d);}
+  fetch('/api/hit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,dev:d}),keepalive:true}).catch(()=>{});}catch(e){}}
 function newGame(np){
+  track('sp_start');
   const names=['Jij',...shuffle(POOL.slice()).slice(0,np-1)];
   const{rounds,max}=plan(np);
   G={np,rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,
@@ -906,6 +909,7 @@ function endRound(){
   G.log.push({n:G.n,rows,idx:G.ri});
   if(rows[0].bol)snd.miss();else snd.hit();
   G.phase=G.ri>=G.rounds.length-1?'end':'summary';
+  if(G.phase==='end')track('sp_end');
   render();
 }
 
@@ -2038,6 +2042,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)music.next
 if(window.BOLLEN_MP)accHash();
 showStart();
 if(window.BOLLEN_MP)accInit();
+track('open');
 if(window.BOLLEN_MP){
   const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
   if(rc){if(lsGet('bollen-tok-'+rc)&&MPS.name)mpGo(rc);else showMulti(rc);}
