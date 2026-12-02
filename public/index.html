@@ -217,6 +217,20 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 #chat input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid #bc8d4d88;background:#140c07;color:#f4e6c8;padding:0 10px;font-size:16px}
 #chat form button{height:40px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(#ffd98a,#c38f4a);color:#2a1a10;font-weight:800}
 .cbadge{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:9px;background:#d9482f;color:#fff;font-size:11px;line-height:16px;text-align:center}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:760px;z-index:8;background:#120c07f2;border-top:1px solid #4a3a28;padding:6px 12px calc(10px + env(safe-area-inset-bottom));box-sizing:border-box;display:none;flex-direction:column;gap:6px}
+body.hasdock #dock{display:flex}body.hasdock #app{padding-bottom:var(--dockh,110px)}
+#dock .dmsgs{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;font-size:12.5px;min-height:34px;max-height:48px;overflow:hidden;cursor:pointer}
+#dock .dmsgs b{color:var(--gold)}#dock .dmsgs i{color:#cdb58a;font-size:11px;text-align:center}
+#dock .drow{display:flex;gap:8px;align-items:center}
+#dock .dsp{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);background:#2a1d10;display:flex;align-items:center;justify-content:center;padding:0}
+#dock .dsp.on{background:var(--gold)}
+#dock input{flex:1;min-width:0;height:46px;border-radius:23px;border:1px solid #4a3a28;background:#2a1d10;color:#f4e6c8;padding:0 16px;font-size:16px}
+#dock .dsend{flex:none;height:46px;padding:0 18px;border-radius:23px;border:0;background:linear-gradient(#ffd98a,#c38f4a);color:#2a1a10;font-weight:800;font-size:14px}
+#dock .tpanel{display:none;flex-direction:column;gap:8px}
+#dock.dopen .tpanel{display:flex}#dock.dopen .dmsgs,#dock.dopen .drow{display:none}
+#tback{position:fixed;inset:0;z-index:7;display:none}#dock.dopen+#tback{display:block}
+#dock .thead{display:flex;gap:6px;align-items:center}#dock .thead .ttabs{flex:1}
+#dock .tx{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#ffffff26;color:#fff7e4;font-size:20px;line-height:1;padding:0}
 #toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#2a1a10;border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:12px;z-index:60;font-size:15px;box-shadow:0 6px 20px #000a;display:none;max-width:90vw;text-align:center}
 .inp{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid #6a5530;background:#1d130c;color:var(--text);font-family:inherit}
 .code{font-family:var(--display);letter-spacing:.22em;color:var(--gold)}
@@ -1259,8 +1273,6 @@ function render(){
   $('#app').innerHTML=`
   <header>
     <div class="brand">Bollen<small>${sub}</small></div>
-    ${G.mp?`<button class="btn-s" id="chatBtn">Chat${MP&&MP.unread?`<span class="cbadge">${MP.unread}</span>`:''}</button>`:''}
-    ${G.mp?'<button class="btn-s" id="tauntBtn" aria-label="Juichen of schelden">😜</button>':''}
     <button class="btn-s" id="sndBtn" aria-label="Instellingen" title="Instellingen">⚙︎</button>
     <button class="btn-s" id="scoreBtn">Score</button>
   </header>
@@ -1294,7 +1306,7 @@ function render(){
   if(T3)sync3d();
 
   $('#scoreBtn').onclick=showScore;
-  {const cb=$('#chatBtn');if(cb)cb.onclick=openChat;const tb=$('#tauntBtn');if(tb)tb.onclick=openTaunt;}
+  syncDock();
   $('#sndBtn').onclick=showSound;
   const nx=$('#introNext');if(nx)nx.onclick=introAdvance;
   document.querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>{if(G.phase==='bid'&&G.turn===0)placeBid(0,+b.dataset.bid);});
@@ -1340,13 +1352,30 @@ function fanHand(){
   const cs=[...el.children],n=cs.length;
   if(!n)return;
   const W=el.clientWidth||360,gap=5;
-  const perRow=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2;
+  if(n>=5){ // waaier: alle kaarten in één rij
+    const cw=Math.max(40,Math.min(72,Math.floor(innerHeight*.125))),ch=cw*1.45;
+    const step=Math.min(cw*.82,(W-cw-46)/(n-1)),span=step*(n-1);
+    const ang=Math.min(7,42/n),dy=Math.min(2.6,15/(n*n/4));
+    el.style.height=Math.round(ch+dy*(n*n/4)+34)+'px';
+    cs.forEach((c,i)=>{
+      const d=i-(n-1)/2;
+      c.style.setProperty('--cw',cw+'px');
+      c.style.setProperty('--r',(d*ang).toFixed(1)+'deg');
+      c.style.transformOrigin='50% 135%';
+      c.style.marginLeft='0';
+      c.style.left=((W-span-cw)/2+i*step).toFixed(1)+'px';
+      c.style.top=(20+dy*d*d).toFixed(1)+'px';
+      c.style.zIndex=i;
+    });
+    return;
+  }
+  const perRow=n,rows=1;
   const cw=Math.max(38,Math.min(72,Math.floor((W-8-gap*(perRow-1))/perRow),Math.floor(innerHeight*.125)));
-  const ch=cw*1.45,ov=rows>1?ch*.14:0;
+  const ch=cw*1.45,ov=0;
   el.style.height=Math.round(rows*ch-(rows-1)*ov+22)+'px';
   cs.forEach((c,i)=>{
-    const r=Math.floor(i/perRow),k=i-r*perRow;
-    const inRow=r===0?perRow:n-perRow;
+    const r=0,k=i;
+    const inRow=perRow;
     const x0=(W-(inRow*cw+(inRow-1)*gap))/2;
     c.style.setProperty('--cw',cw+'px');
     c.style.setProperty('--r','0deg');
@@ -1600,30 +1629,52 @@ function showTaunt(m){
   try{if(!snd.ctx||snd.on!==false){snd.unlock();FX[p[2]]&&FX[p[2]]();}}catch(e){}
   if(p[4])confetti();
 }
-function openTaunt(){
-  if(!G||!G.mp)return;
-  let kind='lach',to=null;
-  const sh=document.createElement('div');sh.id='tsheet';document.body.appendChild(sh);
-  const close=()=>sh.remove();
-  const draw=()=>{
-    const others=G.players.map((p,i)=>({p,i})).filter(x=>x.i>0&&x.p.human);
-    const bolOf=i=>G.log.some(l=>l.rows[i]&&l.rows[i].bol);
-    if(kind!=='juich'&&(to==null||to<0))to=others.length?others[0].i:null;
-    if(kind==='juich'&&to==null)to=-1;
-    const chips=(kind==='juich'?[{p:{name:'Iedereen'},i:-1}]:[]).concat(others).map(x=>`<button class="tchip${x.i===to?' on':''}" data-i="${x.i}">${esc(x.p.name)}</button>`).join('');
-    const phr=TPH[kind].filter(p=>!p[3]||(to>0&&bolOf(to))).map(p=>`<button class="tph" data-id="${p[0]}">${esc(p[0]==='lach_bol'?(to>0?G.players[to].name:'')+' '+p[1]:p[1])}</button>`).join('');
-    sh.innerHTML=`<div class="tin"><div class="ttabs">${[['lach','Uitlachen'],['scheld','Schelden'],['juich','Juichen']].map(([k,l])=>`<button class="ttab${k===kind?' on':''}" data-k="${k}">${l}</button>`).join('')}</div>
-      <div class="tchips">${chips||'<small>Geen andere spelers</small>'}</div><div class="tphs">${phr}</div>
-      <div class="row"><button class="btn alt" id="tclose">Sluiten</button></div></div>`;
-    sh.querySelectorAll('.ttab').forEach(b=>b.onclick=()=>{kind=b.dataset.k;to=kind==='juich'?-1:null;draw();});
-    sh.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{to=+b.dataset.i;draw();});
-    sh.querySelectorAll('.tph').forEach(b=>b.onclick=()=>{
-      const now=Date.now();if(MP.tlast&&now-MP.tlast<10000){toast('Even wachten…',1500);return;}
-      MP.tlast=now;snd.unlock();mpSend({t:'taunt',to:to<0?-1:(to+G.me)%G.np,id:b.dataset.id});close();});
-    $('#tclose').onclick=close;
-  };
-  sh.onclick=e=>{if(e.target===sh)close();};
-  draw();
+const SMILE='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/><circle cx="9" cy="9.5" r=".9" fill="currentColor"/><circle cx="15" cy="9.5" r=".9" fill="currentColor"/></svg>';
+let TS={kind:'lach',to:null};
+function dockEl(){
+  let d=$('#dock');if(d)return d;
+  d=document.createElement('div');d.id='dock';
+  d.innerHTML=`<div class="tpanel" id="tpanel"></div><div class="dmsgs" id="dmsgs" title="Hele chat openen"></div>
+    <form class="drow" id="dform"><button type="button" class="dsp" id="dsp" aria-label="Juichen of schelden" style="color:#e3b65f">${SMILE}</button><input id="din" maxlength="200" placeholder="Typ een bericht…" autocomplete="off"><button class="dsend">Send</button></form>`;
+  document.body.appendChild(d);
+  const bk=document.createElement('div');bk.id='tback';document.body.appendChild(bk);
+  bk.onclick=closeTaunt;
+  $('#dsp').onclick=openTaunt;
+  $('#dmsgs').onclick=openChat;
+  $('#dform').onsubmit=e=>{e.preventDefault();const i=$('#din'),v=i.value.trim();if(v&&MP){mpSend({t:'chat',m:v});i.value='';}};
+  return d;
+}
+function drawDock(){
+  const m=$('#dmsgs');if(!m||!MP)return;
+  m.innerHTML=(MP.chat||[]).slice(-3).map(x=>x.sys?`<i>${esc(x.m)}</i>`:`<div><b>${esc(x.from)}</b> ${esc(x.m)}</div>`).join('');
+}
+function syncDock(){
+  const on=!!(G&&G.mp&&MP);
+  if(on){const d=dockEl();document.body.classList.add('hasdock');drawDock();
+    const h=d.classList.contains('dopen')?0:d.offsetHeight;if(h)document.documentElement.style.setProperty('--dockh',h+'px');}
+  else{document.body.classList.remove('hasdock');const d=$('#dock');if(d)d.classList.remove('dopen');}
+}
+setInterval(()=>{if(!!(G&&G.mp&&MP)!==document.body.classList.contains('hasdock'))syncDock();},500);
+function openTaunt(){if(!G||!G.mp)return;dockEl().classList.add('dopen');drawTaunt();}
+function closeTaunt(){const d=$('#dock');if(d)d.classList.remove('dopen');}
+function drawTaunt(){
+  const sh=$('#tpanel');if(!sh||!G)return;
+  let kind=TS.kind,to=TS.to;
+  const others=G.players.map((p,i)=>({p,i})).filter(x=>x.i>0&&x.p.human);
+  const bolOf=i=>G.log.some(l=>l.rows[i]&&l.rows[i].bol);
+  if(kind!=='juich'&&(to==null||to<0||!others.some(x=>x.i===to)))to=others.length?others[0].i:null;
+  if(kind==='juich'&&to==null)to=-1;
+  TS.kind=kind;TS.to=to;
+  const chips=(kind==='juich'?[{p:{name:'Iedereen'},i:-1}]:[]).concat(others).map(x=>`<button class="tchip${x.i===to?' on':''}" data-i="${x.i}">${esc(x.p.name)}</button>`).join('');
+  const phr=TPH[kind].filter(p=>!p[3]||(to>0&&bolOf(to))).map(p=>`<button class="tph" data-id="${p[0]}">${esc(p[0]==='lach_bol'?(to>0?G.players[to].name:'')+' '+p[1]:p[1])}</button>`).join('');
+  sh.innerHTML=`<div class="thead"><div class="ttabs">${[['lach','Uitlachen'],['scheld','Schelden'],['juich','Juichen']].map(([k,l])=>`<button class="ttab${k===kind?' on':''}" data-k="${k}">${l}</button>`).join('')}</div><button class="tx" id="tx" aria-label="Sluiten">×</button></div>
+    <div class="tchips">${chips||'<small>Geen andere spelers</small>'}</div><div class="tphs">${phr}</div>`;
+  sh.querySelectorAll('.ttab').forEach(b=>b.onclick=()=>{TS.kind=b.dataset.k;TS.to=TS.kind==='juich'?-1:null;drawTaunt();});
+  sh.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{TS.to=+b.dataset.i;drawTaunt();});
+  sh.querySelectorAll('.tph').forEach(b=>b.onclick=()=>{
+    const now=Date.now();if(MP.tlast&&now-MP.tlast<10000){toast('Even wachten…',1500);return;}
+    MP.tlast=now;snd.unlock();mpSend({t:'taunt',to:TS.to<0?-1:(TS.to+G.me)%G.np,id:b.dataset.id});closeTaunt();});
+  $('#tx').onclick=closeTaunt;
 }
 /* ---------- podium ---------- */
 function podiumHTML(order){
@@ -1694,12 +1745,13 @@ function mpMsg(m){
   }else if(m.t==='pick'){
     MP.code=m.code;MP.picking=true;showPick(m);
   }else if(m.t==='chathist'){
-    MP.chat=m.msgs||[];MP.unread=0;drawChat();
+    MP.chat=m.msgs||[];MP.unread=0;drawChat();drawDock();
   }else if(m.t==='chat'){
     MP.chat=(MP.chat||[]).concat(m.msg).slice(-60);
     const open=$('#chat')&&$('#chat').style.display==='flex';
-    if(!open){MP.unread=(MP.unread||0)+1;toast((m.msg.sys?'':m.msg.from+': ')+m.msg.m,3000);badgeChat();}
-    drawChat();
+    const indock=document.body.classList.contains('hasdock');
+    if(!open&&!indock){MP.unread=(MP.unread||0)+1;toast((m.msg.sys?'':m.msg.from+': ')+m.msg.m,3000);badgeChat();}
+    drawChat();drawDock();
   }else if(m.t==='taunt'){
     showTaunt(m);
   }else if(m.t==='tauntwait'){
