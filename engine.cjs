@@ -164,4 +164,56 @@ E.mcPlay=(ctx,N)=>{
   const pr=hit.map(h=>used?h/used:0);
   return{cards:L,p:pr,used};
 };
+
+/* ---------- expert-computerspeler: rationeel bieden en spelen (Monte Carlo) ---------- */
+// st: {me,np,n,hand,trump,trumpCard,dealer,bidOrder,bids(null=nog niet geboden),forb}
+E.expertBid=(st,N)=>{
+  const{me,np}=st,rot=p=>(p-me+np)%np;
+  const known=Array(np).fill(null);
+  st.bids.forEach((b,p)=>{if(b!==null&&b!==undefined)known[rot(p)]=b;});
+  const r=E.mcBid({hand:st.hand,trump:st.trump,trumpCard:st.trumpCard,n:st.n,np,dealer:rot(st.dealer),bidOrder:st.bidOrder.map(rot),known,forb:st.forb},N||120);
+  return r.best<0?0:r.best;
+};
+// st: {me,np,n,hand,trick[{p,c}],tricks[],bids[],trump,trumpCard,hist[{cards,winner}],totals[]}
+// Kiest de kaart met de beste verwachte score voor mij, plus een gewicht voor het verlies van de tegenstanders
+// (de leider telt zwaarder). Zo gaat hij ook dwarsbomen: troeven trekken als er is overboden, slagen afsnoepen
+// van spelers die er nog een nodig hebben, en een te hoog bod van een ander "uitputten".
+E.expertPlay=(st,N)=>{
+  const{me,np,n,hand,trick,tricks,bids,trump,trumpCard,hist,totals}=st;
+  const L=E.legal(hand,trick);
+  if(L.length===1)return L[0];
+  const played=[],voids=Array.from({length:np},()=>new Set()),cnt=Array(np).fill(0);
+  const scan=cards=>{if(!cards.length)return;const led=cards[0].c.s;for(const t of cards){played.push(t.c);cnt[t.p]++;if(t.c.s!==led)voids[t.p].add(led);}};
+  hist.forEach(h=>scan(h.cards));scan(trick);
+  const seen=[...hand,...played];if(trumpCard)seen.push(trumpCard);
+  const pool=E.cards().filter(c=>!seen.some(x=>E.same(x,c)));
+  const need=Array.from({length:np},(_,p)=>n-cnt[p]);
+  const top=Math.max(...totals);
+  const w=totals.map((t,p)=>p===me?0:(t===top?.5:.3));
+  const sc=Array(L.length).fill(0);let used=0;
+  const others=[];for(let p=0;p<np;p++)if(p!==me)others.push(p);
+  for(let k=0;k<(N||70);k++){
+    let hands=null;
+    for(let at=0;at<12&&!hands;at++){
+      const av=E.shuffle(pool.slice()),hh=Array.from({length:np},()=>[]);hh[me]=hand;
+      const ord=others.slice().sort((a,b)=>voids[b].size-voids[a].size);let fail=false;
+      for(const p of ord){
+        for(let i=0;i<av.length&&hh[p].length<need[p];i++){if(!voids[p].has(av[i].s)){hh[p].push(av[i]);av.splice(i,1);i--;}}
+        if(hh[p].length<need[p]){fail=true;break;}
+      }
+      if(!fail)hands=hh;
+    }
+    if(!hands)continue;used++;
+    for(let i=0;i<L.length;i++){
+      const c=L[i],hs=hands.map((h,p)=>p===me?h.filter(x=>!E.same(x,c)):h);
+      const t=E.playout({np,trump,hands:hs,trick:[...trick,{p:me,c}],turn:(me+1)%np,bids,tricks});
+      let u=0;
+      for(let p=0;p<np;p++){const pts=t[p]===bids[p]?bids[p]:-5;u+=p===me?pts:-w[p]*pts;}
+      sc[i]+=u;
+    }
+  }
+  if(!used)return null;
+  let bi=0;sc.forEach((x,i)=>{if(x>sc[bi])bi=i;});
+  return L[bi];
+};
 if(typeof module!=='undefined')module.exports=E;

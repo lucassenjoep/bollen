@@ -39,6 +39,7 @@ const PERS={
 };
 function persOf(n){
   const P=PERS[n]||{bias:0,noise:.6,err:.03,pace:1},L=LEVELS[LEVEL]||LEVELS.gevorderd;
+  if(LEVEL==='expert')return{bias:0,noise:0,err:0,pace:P.pace};   // expert: geen kuren, puur rationeel
   return Object.assign({},P,{noise:P.noise*L.nm,err:Math.max(0,P.err*L.em+L.ea),bias:P.bias+L.bias});
 }
 function persBid(name,e0,n,f,behind){
@@ -257,13 +258,18 @@ function auto(R){
     const f=forb(R);
     const e=E.estimate(p.hand,R.trump,R.n,R.players.length);
     const bh=Math.max(...R.totals)-R.totals[R.turn];
-    let b=p.human?Math.max(0,Math.min(R.n,Math.round(e+(Math.random()-.5)*.6))):persBid(p.name,e,R.n,f,bh);
+    let b;
+    if(!p.human&&LEVEL==='expert')b=E.expertBid({me:R.turn,np:R.players.length,n:R.n,hand:p.hand,trump:R.trump,trumpCard:R.trumpCard,dealer:R.dealer,bidOrder:R.bidOrder,bids:R.players.map(q=>q.bid),forb:f},120);
+    else b=p.human?Math.max(0,Math.min(R.n,Math.round(e+(Math.random()-.5)*.6))):persBid(p.name,e,R.n,f,bh);
     if(b===f)b=b+1<=R.n?b+1:b-1;
     doBid(R,R.turn,b);
   }else if(R.phase==='play'){
     const L=legalFor(R,p);
     let ch=E.choose(L,R.trick,p.bid-p.tricks,R.trump);
-    if(!p.human){
+    if(!p.human&&LEVEL==='expert'){
+      const c=E.expertPlay({me:R.turn,np:R.players.length,n:R.n,hand:p.hand,trick:R.trick,tricks:R.players.map(q=>q.tricks),bids:R.players.map(q=>q.bid),trump:R.trump,trumpCard:R.trumpCard,hist:R.hist,totals:R.totals},70);
+      if(c)ch=c;
+    }else if(!p.human){
       const led=R.trick.length?R.trick[0].c.s:null;
       const pw=c=>c.s===R.trump?100+c.r:(c.s===led?c.r:c.r-50);
       const ctx={me:R.turn,trick:R.trick,left:p.hand.length,players:R.players.map(q=>({bid:q.bid,tricks:q.tricks})),pw,val:(c,l)=>E.val(c,l,R.trump)};
