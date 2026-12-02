@@ -1371,14 +1371,19 @@ function sync3d(){
 
 // waaier: kaarten draaien om een punt onder de hand
 function fanHand(){
+  fanHand0();
+  const el=$('#hand');if(el){void el.offsetWidth;[...el.children].forEach(c=>c.style.transition='');}
+}
+function fanHand0(){
   const el=$('#hand');
   if(!el)return;
   const cs=[...el.children],n=cs.length;
   if(!n)return;
+  cs.forEach(c=>c.style.transition='none');   // geen overgang vanaf de beginstand: de kaarten verspringen anders bij elke render
   const W=el.clientWidth||360,gap=5;
   if(n>=5){ // waaier: alle kaarten in één rij
     const cw=Math.max(40,Math.min(72,Math.floor(innerHeight*.125))),ch=cw*1.45;
-    const step=Math.min(cw*.82,(W-cw-46)/(n-1)),span=step*(n-1);
+    const step=Math.min(cw*.82,(W-cw-60)/(n-1)),span=step*(n-1);
     const ang=Math.min(7,42/n),dy=Math.min(2.6,15/(n*n/4));
     el.style.height=Math.round(ch+dy*(n*n/4)+34)+'px';
     cs.forEach((c,i)=>{
