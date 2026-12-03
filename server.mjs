@@ -93,6 +93,12 @@ function plan(np){
   return{rounds,max};
 }
 const deck=()=>shuffle(E.cards());
+function seededDeck(seed,k,mk){
+  let a=(seed*2654435761+k*40503+12345)>>>0;
+  const rnd=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+  const d=mk();for(let i=d.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;
+}
+const sdeck=(R,k)=>seededDeck(R.seed,k,()=>E.cards());
 const sortHand=h=>h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.r-a.r);
 
 /* ---------- rooms ---------- */
@@ -173,13 +179,13 @@ function startGame(R){
   R.players=shuffle(ps);
   R.players.forEach(p=>{Object.assign(p,{hand:[],bid:null,tricks:0,ready:false,away:false,to:0});});
   const{rounds,max}=plan(np);
-  Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:Array(np).fill(0),carry:null,log:[],trump:null,trumpCard:null,
+  Object.assign(R,{seed:Math.floor(Math.random()*2147483647),rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:Array(np).fill(0),carry:null,log:[],trump:null,trumpCard:null,
     turn:0,trick:[],winner:null,bidOrder:[],bidIdx:0,replay:false,lastWon:-1,lastRows:null,hist:[],intro:null});
   startIntro(R);
 }
 
 function startIntro(R){
-  const dk=deck();
+  const dk=R.seed!=null?sdeck(R,999):deck();
   let cands=[...Array(R.players.length).keys()];
   const rounds=[],ties=[];let dealer0=0;
   for(;;){
@@ -216,7 +222,7 @@ function startRound(R,replay){
   const np=R.players.length;
   const n=R.rounds[R.ri];R.n=n;
   R.dealer=(R.dealer0+R.ri)%np;
-  const dk=deck();
+  const dk=(R.seed!=null&&!replay)?sdeck(R,R.ri):deck();
   R.players.forEach(p=>{p.hand=dk.splice(0,n);sortHand(p.hand);p.bid=null;p.tricks=0;p.ready=false;});
   const middle=R.ri===R.mid;
   R.trumpCard=(dk.length&&!middle)?dk[0]:null;
@@ -347,15 +353,16 @@ function nextRound(R){
   clearT(R);
   startRound(R,R.replay);
 }
-function restart(R,carry){
+function restart(R,carry,same){
   clearT(R);R.recorded=false;
+  if(!same)R.seed=Math.floor(Math.random()*2147483647);
   const prev=(R.totals||[]).slice();
   const np=R.players.length;
   R.players.forEach(p=>{Object.assign(p,{hand:[],bid:null,tricks:0,ready:false,to:0});});
   const{rounds,max}=plan(np);
   Object.assign(R,{rounds,max,mid:max,ri:-1,dealer:-1,dealer0:0,n:0,totals:carry?prev:Array(np).fill(0),carry:carry?prev:null,log:[],trump:null,trumpCard:null,
     turn:0,trick:[],winner:null,bidOrder:[],bidIdx:0,replay:false,lastWon:-1,lastRows:null,hist:[],intro:null});
-  chatSys(R,carry?'Er wordt doorgespeeld: de punten tellen door.':'Rematch: nieuw spel met dezelfde spelers.');
+  chatSys(R,carry?'Er wordt doorgespeeld: de punten tellen door.':same?'Zelfde spel nog eens: dezelfde kaarten.':'Rematch: nieuw spel met dezelfde spelers.');
   startIntro(R);
 }
 function toLobby(R){
@@ -449,7 +456,7 @@ function onMsg(ws,raw){
       if(R.phase==='summary'){p.ready=true;nextRound(R);} // één klik is genoeg
       break;
     case 'again':
-      if(R.phase==='end'&&p.tok===R.hostTok){if(m.mode==='rematch')restart(R,false);else if(m.mode==='continue')restart(R,true);else toLobby(R);}
+      if(R.phase==='end'&&p.tok===R.hostTok){if(m.mode==='rematch')restart(R,false);else if(m.mode==='same')restart(R,false,true);else if(m.mode==='continue')restart(R,true);else toLobby(R);}
       break;
     case 'taunt':{
       const i=R.players.indexOf(p);if(i<0||R.phase==='lobby')break;
