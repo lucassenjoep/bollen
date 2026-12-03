@@ -140,9 +140,10 @@ header{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;flex:none}
 .bidbtn:disabled{opacity:.3;cursor:not-allowed;text-decoration:line-through}
 .hand{position:relative;height:132px;--cw:54px;margin-top:auto;flex:none;width:100%}
 .hand .card{position:absolute;left:50%;top:20px;margin-left:calc(var(--cw)/-2);transform-origin:50% 300px;transform:rotate(var(--r,0deg)) translateY(var(--lift,0px));cursor:default;transition:transform .18s,filter .2s}
-.hand.active .card.ok{cursor:pointer;--lift:-14px}
-.hand.active .card.ok:hover{--lift:-26px}
-.hand.active .card:not(.ok){filter:brightness(.55)}
+.hand.active .card.ok{cursor:pointer}
+.hand.active.follow .card.ok{--lift:-14px}
+.hand.active.follow .card.ok:hover{--lift:-26px}
+.hand.active.follow .card:not(.ok){filter:brightness(.55)}
 
 /* overlays */
 .ov{position:fixed;inset:0;background:#000000a6;display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
@@ -1311,7 +1312,7 @@ function render(){
   ${G.mp?'<div class="clockrow"><div class="clock"><i></i></div><span class="clk"></span></div>':''}
   ${hint}
   ${btns?`<div class="bids">${btns}</div>`:''}
-  <div class="hand${myTurn?' active':''}" id="hand"></div>`;
+  <div class="hand${myTurn?' active':''}${myTurn&&legal(0).length<me.hand.length?' follow':''}" id="hand"></div>`;
 
   const L=myTurn?legal(0):[];
   const hand=$('#hand');
