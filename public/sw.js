@@ -1,5 +1,5 @@
 // Bollen service worker: spel werkt offline (single player); html/js altijd eerst van het netwerk zodat updates direct binnenkomen.
-const V='bollen-v8';
+const V='bollen-v9';
 const SHELL=['/','/assets/t3.js','/assets/logo.jpg','/assets/wood.jpg','/assets/back.jpg','/manifest.webmanifest',
   ...[0,1,2,3,4,5,6,7,8].map(i=>'/assets/av'+i+'.jpg')];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()));});

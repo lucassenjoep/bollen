@@ -713,8 +713,16 @@ function spRecordGame(){
   G.spRes=null;
   if(!window.BOLLEN_MP||!ACC.user)return;
   const g=G;
-  accApi('/api/sp/record',{method:'POST',body:JSON.stringify({level:LEVEL,np:g.np,total:g.total[0]})}).then(r=>{g.spRes=r;spCardFill();}).catch(()=>{});
+  g.spDone=true;
+  accApi('/api/sp/record',{method:'POST',body:JSON.stringify({level:LEVEL,np:g.np,total:g.total[0],win:g.total[0]>=Math.max(...g.total),done:true})}).then(r=>{g.spRes=r;spCardFill();}).catch(()=>{});
 }
+function spAbandon(){
+  const g=G;
+  if(!window.BOLLEN_MP||!ACC.user||!g||g.mp||g.spDone||g.phase==='end'||g.log.length<3)return;
+  g.spDone=true;   // na minstens 3 gespeelde rondes tellen weglopen als verloren spel
+  try{fetch('/api/sp/record',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+ACC.sess},body:JSON.stringify({level:LEVEL,np:g.np,total:g.total[0],win:false,done:false})}).catch(()=>{});}catch(e){}
+}
+addEventListener('pagehide',spAbandon);
 function spCardHTML(){
   if(!window.BOLLEN_MP||G.mp)return '';
   const lv={amateur:'Amateur',gevorderd:'Gevorderd',expert:'Expert'}[LEVEL]||LEVEL;
@@ -723,7 +731,7 @@ function spCardHTML(){
   if(!r)return `<div style="padding:12px 14px;border-radius:14px;border:1px solid #e3b65f;background:#00000033;margin:10px 0;font-size:13px">Ranglijst bijwerken…</div>`;
   const a=r.after;let t;
   if(a&&a.rank){const up=r.before&&r.before>a.rank?`<span style="display:block;font-size:14px;color:#7fe0a0;font-weight:800">${r.before-a.rank} ${r.before-a.rank===1?'plek':'plekken'} omhoog</span>`:(r.before&&r.before<a.rank?`<span style="display:block;font-size:14px;opacity:.8">${a.rank-r.before} omlaag</span>`:'');
-    t=`<div style="font-size:12px;opacity:.7;font-weight:700">Ranglijst · Single player · ${lv}</div><div style="font-family:var(--display);font-size:26px;color:#e3b65f">Nu plek ${a.rank}${up}</div><div style="font-size:13px;opacity:.85;margin:2px 0 8px">Dit spel: ${r.total} punten · gemiddelde ${String(a.avg).replace('.',',')} over ${a.games} spellen</div>`;}
+    t=`<div style="font-size:12px;opacity:.7;font-weight:700">Ranglijst · Single player · ${lv}</div><div style="font-family:var(--display);font-size:26px;color:#e3b65f">Nu plek ${a.rank}${up}</div><div style="font-size:13px;opacity:.85;margin:2px 0 8px">${r.win?'Gewonnen! ':''}${r.total} punten · winst ${a.winPct}% · gem. ${String(a.avg).replace('.',',')} · ${a.games} spellen</div>`;}
   else t=`<div style="font-size:12px;opacity:.7;font-weight:700">Ranglijst · Single player · ${lv}</div><div style="font-size:18px;color:#e3b65f;font-weight:800;margin:2px 0">Nog ${3-(a?a.games:0)} spel${3-(a?a.games:0)===1?'':'len'} tot je op de lijst staat</div><div style="font-size:13px;opacity:.85;margin-bottom:8px">Dit spel: ${r.total} punten</div>`;
   return `<div style="padding:12px 14px;border-radius:14px;border:1px solid #e3b65f;background:#00000033;margin:10px 0">${t}<button class="btn alt" id="spBoard">Bekijk ranglijst</button></div>`;
 }
@@ -734,6 +742,7 @@ function spCardFill(){
   const b=$('#spBoard');if(b)b.onclick=()=>showBoard(()=>{renderOverlay();},'sp');
 }
 function newGame(np,same){
+  spAbandon();
   track('sp_start');
   const names=same?same.names:['Jij',...shuffle(POOL.slice()).slice(0,np-1)];
   const{rounds,max}=plan(np);
@@ -1532,7 +1541,7 @@ function showScore(){
     ${G.log.length?`<div class="big">${tableHTML(G.log)}</div>`:'<p style="margin:12px 0">Nog geen ronde gespeeld.</p>'}
     <div class="row"><button class="btn" id="closeScore">Terug naar tafel</button><button class="btn alt" id="stop">Stoppen</button></div></div></div>`;
   $('#closeScore').onclick=()=>{ov.innerHTML='';renderOverlay();};
-  $('#stop').onclick=()=>{if(G.mp){mpLeave();return;}clearTimeout(G.t);G=null;$('#app').innerHTML='';showStart();};
+  $('#stop').onclick=()=>{if(G.mp){mpLeave();return;}spAbandon();clearTimeout(G.t);G=null;$('#app').innerHTML='';showStart();};
 }
 
 
@@ -2111,10 +2120,10 @@ async function showBoardSp(back){
     const j=await accApi('/api/sp/board?level='+lv);
     const me=ACC.user.id,f=n=>String(n).replace('.',',');
     const chips=[['amateur','Amateur'],['gevorderd','Gevorderd'],['expert','Expert']].map(([k,t])=>`<button class="segbtn${k===lv?' on':''}" data-sl="${k}" style="font-size:14px">${t}</button>`).join('');
-    const row=r=>`<tr${r.id===me?' style="font-weight:700;color:#ffd98a"':''}><td>${r.rank}.</td><td>${r.id===me?'Jij':esc(r.name)}</td><td style="text-align:right">${r.games}</td><td style="text-align:right;font-weight:800">${f(r.avg)}</td><td style="text-align:right">${r.best}</td></tr>`;
-    let h=`<div class="seg" style="margin-bottom:8px">${chips}</div><div style="font-size:12px;opacity:.75;margin-bottom:8px">Gemiddelde score per spel, minimaal ${j.min} spellen. Alleen ingelogde spelers doen mee.</div>`;
-    h+=j.ranked.length?`<table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:12px"><td></td><td>Speler</td><td style="text-align:right">Spellen</td><td style="text-align:right">Gem.</td><td style="text-align:right">Beste</td></tr>${j.ranked.map(row).join('')}</table>`:`<p>Nog niemand heeft ${j.min} spellen op dit niveau gespeeld.</p>`;
-    if(j.me)h+=`<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#e3b65f;color:#2a1a0a;font-weight:800;display:flex;justify-content:space-between"><span>${j.me.rank?'Jouw plek: '+j.me.rank:'Nog '+(j.min-j.me.games)+' spel(len) te gaan'}</span><span style="font-weight:600">gem. ${f(j.me.avg)} · ${j.me.games} spellen</span></div>`;
+    const row=r=>`<tr${r.id===me?' style="font-weight:700;color:#ffd98a"':''}><td>${r.rank}.</td><td>${r.id===me?'Jij':esc(r.name)}</td><td style="text-align:right">${r.games}</td><td style="text-align:right;font-weight:800">${r.winPct}%</td><td style="text-align:right">${f(r.avg)}</td></tr>`;
+    let h=`<div class="seg" style="margin-bottom:8px">${chips}</div><div style="font-size:12px;opacity:.75;margin-bottom:8px">Gesorteerd op winstpercentage, daarna gemiddelde score. Minimaal ${j.min} spellen. Wie halverwege stopt (na 3 rondes) heeft verloren.</div>`;
+    h+=j.ranked.length?`<table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:12px"><td></td><td>Speler</td><td style="text-align:right">Spellen</td><td style="text-align:right">Winst</td><td style="text-align:right">Gem.</td></tr>${j.ranked.map(row).join('')}</table>`:`<p>Nog niemand heeft ${j.min} spellen op dit niveau gespeeld.</p>`;
+    if(j.me)h+=`<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#e3b65f;color:#2a1a0a;font-weight:800;display:flex;justify-content:space-between"><span>${j.me.rank?'Jouw plek: '+j.me.rank:'Nog '+(j.min-j.me.games)+' spel(len) te gaan'}</span><span style="font-weight:600">${j.me.winPct}% winst · gem. ${f(j.me.avg)} · ${j.me.games} spellen</span></div>`;
     bd.innerHTML=h;
     bd.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{SPLV=b.dataset.sl;showBoardSp(back);});
   }catch(e){bd.textContent='Kon de ranglijst niet laden.';}

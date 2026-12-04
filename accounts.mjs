@@ -216,17 +216,27 @@ export function stats(){
 const SP_LEVELS=new Set(['amateur','gevorderd','expert']);
 export function spBoard(level,uid){
   if(!SP_LEVELS.has(level))level='gevorderd';
-  const rows=db.prepare(`SELECT u.id,u.name,COUNT(*) games,ROUND(AVG(s.total),1) avg,MAX(s.total) best
+  const rows=db.prepare(`SELECT u.id,u.name,COUNT(*) games,SUM(s.win) wins,
+      ROUND(COALESCE(AVG(CASE WHEN s.done=1 THEN s.total END),0),1) avg
     FROM sp_games s JOIN users u ON u.id=s.uid WHERE s.level=? GROUP BY u.id`).all(level);
-  const ranked=rows.filter(r=>r.games>=MIN_GAMES).sort((x,y)=>y.avg-x.avg||y.games-x.games||y.best-x.best);
+  rows.forEach(r=>{r.winPct=Math.round(100*r.wins/r.games);});
+  const ranked=rows.filter(r=>r.games>=MIN_GAMES).sort((x,y)=>y.winPct-x.winPct||y.avg-x.avg||y.games-x.games);
   ranked.forEach((r,i)=>r.rank=i+1);
   const mine=rows.find(r=>r.id===uid)||null;
-  return{level,min:MIN_GAMES,ranked:ranked.slice(0,50),me:mine?{rank:mine.rank||null,games:mine.games,avg:mine.avg,best:mine.best}:null};
+  return{level,min:MIN_GAMES,ranked:ranked.slice(0,50),me:mine?{rank:mine.rank||null,games:mine.games,wins:mine.wins,winPct:mine.winPct,avg:mine.avg}:null};
 }
-export function spRecord(uid,level,np,total){
+export function spRecord(uid,level,np,total,win,done){
   if(!SP_LEVELS.has(level)||!Number.isInteger(np)||np<2||np>6||!Number.isInteger(total)||total<-200||total>400)return null;
+  done=done===false?0:1;win=done&&win?1:0;   // afgebroken spel = verloren
   const before=spBoard(level,uid).me;
-  db.prepare('INSERT INTO sp_games(uid,level,np,total,ended) VALUES(?,?,?,?,?)').run(uid,level,np,total,Date.now());
+  db.prepare('INSERT INTO sp_games(uid,level,np,total,ended,win,done) VALUES(?,?,?,?,?,?,?)').run(uid,level,np,total,Date.now(),win,done);
   const after=spBoard(level,uid).me;
-  return{level,total,before:before&&before.rank||null,after};
+  return{level,total,win:!!win,done:!!done,before:before&&before.rank||null,after};
+}
+// migratie: kolommen voor winst/afgebroken + eenmalig alle oude single player resultaten wissen
+try{db.exec('ALTER TABLE sp_games ADD COLUMN win INTEGER NOT NULL DEFAULT 0');}catch(e){}
+try{db.exec('ALTER TABLE sp_games ADD COLUMN done INTEGER NOT NULL DEFAULT 1');}catch(e){}
+if(!db.prepare("SELECT v FROM settings WHERE k='sp_reset_v2'").get()){
+  db.exec('DELETE FROM sp_games');
+  db.prepare("INSERT INTO settings(k,v) VALUES('sp_reset_v2','1')").run();
 }
